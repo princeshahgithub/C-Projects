@@ -12,13 +12,14 @@ no dependencies beyond the C standard library.
 
 ## 📂 Projects Included
 
-| File | Project | What it does |
-| --- | --- | --- |
-| `P1-Simple-calculator.c` | Calculator | Basic arithmetic operations (`+`, `-`, `*`, `/`) |
-| `P2-ATM-System.c` | ATM System | Check balance, deposit, and withdraw money |
-| `P3-Student-Record-System.c` | Student Record System | Add, display, search, and delete student details |
-| `P4-Library-Management-System.c` | Library Management System | Add, display, search, and delete book records |
-| `P5-Circular-Queue.c` | Circular Queue | Enqueue, dequeue, and display a circular queue |
+| File | Project | Level | What it does |
+| --- | --- | --- | --- |
+| `P1-Simple-calculator.c` | Calculator | Basic | Basic arithmetic operations (`+`, `-`, `*`, `/`) |
+| `P2-ATM-System.c` | ATM System | Basic | Check balance, deposit, and withdraw money |
+| `P3-Student-Record-System.c` | Student Record System | Intermediate | Add, display, search, and delete student details |
+| `P4-Library-Management-System.c` | Library Management System | Intermediate | Add, display, search, and delete book records |
+| `P5-Circular-Queue.c` | Circular Queue | Intermediate | Enqueue, dequeue, and display a circular queue |
+| `P6-Hangman-Game.c` | Hangman Game | Intermediate+ | Guess the hidden word letter by letter across 4 categories |
 
 ## 🔧 How to Run
 
