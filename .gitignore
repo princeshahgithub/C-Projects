@@ -1,0 +1,14 @@
+# Compiled binaries and object files
+*.o
+*.out
+*.exe
+/P1-Simple-calculator
+/P2-ATM-System
+/P3-Student-Record-System
+/P4-Library-Management-System
+/P5-Circular-Queue
+/calculator
+/circular-queue
+
+# Editor / OS files
+.DS_Store
