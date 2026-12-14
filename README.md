@@ -4,37 +4,56 @@
 ![GitHub pull requests](https://img.shields.io/github/issues-pr/princeshahgithub/C-Projects)
 ![GitHub license](https://img.shields.io/github/license/princeshahgithub/C-Projects)
 
-🚀 C Programming Projects
-A collection of beginner-friendly C programming projects, covering basic to intermediate concepts.
+# 🚀 C Programming Projects
 
-🔗 GitHub Repository: C-Projects
+A collection of beginner-friendly C programming projects, covering basic to
+intermediate concepts. Each project is a single self-contained `.c` file with
+no dependencies beyond the C standard library.
 
-📂 Projects Included
+## 📂 Projects Included
 
-✔️ Calculator – Basic arithmetic operations
-✔️ ATM System – Deposit, withdraw, and check balance
-✔️ Student Record System – Add & display student details
-✔️ Library Management System – Manage book records
-✔️ Circular Queue – Implementation of a circular queue
+| File | Project | What it does |
+| --- | --- | --- |
+| `P1-Simple-calculator.c` | Calculator | Basic arithmetic operations (`+`, `-`, `*`, `/`) |
+| `P2-ATM-System.c` | ATM System | Check balance, deposit, and withdraw money |
+| `P3-Student-Record-System.c` | Student Record System | Add, display, search, and delete student details |
+| `P4-Library-Management-System.c` | Library Management System | Add, display, search, and delete book records |
+| `P5-Circular-Queue.c` | Circular Queue | Enqueue, dequeue, and display a circular queue |
 
-🔧 How to Run
+## 🔧 How to Run
+
 Clone the repository:
-git clone https: github.com/princeshahgithub/C-Projects.git
+
+```bash
+git clone https://github.com/princeshahgithub/C-Projects.git
 cd C-Projects
-Compile and Run a project using GCC:
-gcc project_name.c -o project_name
-./project_name
+```
 
-🌟 Contributions
-Want to improve the projects? Feel free to open issues or create a pull request!
+Compile and run any project with GCC. For example, the calculator:
 
-📢 If you like this repository, ⭐ Star it to support!
+```bash
+gcc -std=c11 -Wall -Wextra P1-Simple-calculator.c -o calculator
+./calculator
+```
 
+Swap in another filename to run a different project, for example:
 
+```bash
+gcc -std=c11 -Wall -Wextra P5-Circular-Queue.c -o circular-queue
+./circular-queue
+```
 
+> **Note:** In the Student Record and Library systems, names, titles, and
+> author names are single words (no spaces), and records are kept in memory
+> only — they are not saved when the program exits.
 
+## 🌟 Contributions
 
+Want to improve the projects? Feel free to open an issue or create a pull
+request!
 
+## 📄 License
 
+This project is licensed under the [MIT License](LICENSE).
 
-
+📢 If you like this repository, ⭐ star it to support!
