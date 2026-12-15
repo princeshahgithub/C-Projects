@@ -4,13 +4,16 @@
 ![GitHub pull requests](https://img.shields.io/github/issues-pr/princeshahgithub/C-Projects)
 ![GitHub license](https://img.shields.io/github/license/princeshahgithub/C-Projects)
 
-# 🚀 C Programming Projects
+# C Programming Projects
 
 A collection of beginner-friendly C programming projects, covering basic to
 intermediate concepts. Each project is a single self-contained `.c` file with
 no dependencies beyond the C standard library.
 
-## 📂 Projects Included
+**[Live demos](https://princeshahgithub.github.io/C-Projects/)** — try the
+projects in your browser (JavaScript recreations that mirror the C programs).
+
+## Projects Included
 
 | File | Project | Level | What it does |
 | --- | --- | --- | --- |
@@ -19,9 +22,9 @@ no dependencies beyond the C standard library.
 | `P3-Student-Record-System.c` | Student Record System | Intermediate | Add, display, search, and delete student details |
 | `P4-Library-Management-System.c` | Library Management System | Intermediate | Add, display, search, and delete book records |
 | `P5-Circular-Queue.c` | Circular Queue | Intermediate | Enqueue, dequeue, and display a circular queue |
-| `P6-Hangman-Game.c` | Hangman Game | Intermediate+ | Guess the hidden word letter by letter across 4 categories |
+| `P6-Hangman-Game.c` | Hangman Game | Intermediate+ | Guess the hidden word letter by letter across 4 categories — [play the demo](https://princeshahgithub.github.io/C-Projects/hangman.html) |
 
-## 🔧 How to Run
+## How to Run
 
 Clone the repository:
 
@@ -48,13 +51,13 @@ gcc -std=c11 -Wall -Wextra P5-Circular-Queue.c -o circular-queue
 > author names are single words (no spaces), and records are kept in memory
 > only — they are not saved when the program exits.
 
-## 🌟 Contributions
+## Contributions
 
 Want to improve the projects? Feel free to open an issue or create a pull
 request!
 
-## 📄 License
+## License
 
 This project is licensed under the [MIT License](LICENSE).
 
-📢 If you like this repository, ⭐ star it to support!
+ If you like this repository, ⭐ star it to support!

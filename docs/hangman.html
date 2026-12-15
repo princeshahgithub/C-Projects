@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P6 Hangman Game — Live Demo</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; --red:#f85149; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 20px; text-align:center; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+  pre { font-size:1.05rem; line-height:1.35; min-height:9.5em; margin:8px 0; }
+  #word { font-size:1.8rem; letter-spacing:.35em; margin:12px 0; font-weight:700; }
+  #message { min-height:1.5em; color:var(--muted); }
+  #letters { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:16px 0; }
+  button { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:1rem; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.35; cursor:default; }
+  button.correct { border-color:var(--green); color:var(--green); opacity:1; }
+  button.wrong { border-color:var(--red); color:var(--red); opacity:1; }
+  select { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px; font-size:1rem; }
+  .row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; align-items:center; }
+  .sub { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← All C Projects</a></p>
+  <h1> P6 · Hangman Game</h1>
+  <p class="sub">A playable demo of the C program
+  <a href="https://github.com/princeshahgithub/C-Projects/blob/main/P6-Hangman-Game.c">P6-Hangman-Game.c</a>.
+  Same rules: four categories, 6 wrong guesses, repeated guesses never count against you.</p>
+
+  <div class="card">
+  <div class="row">
+  <label for="category">Category</label>
+  <select id="category">
+  <option value="0">Animals</option>
+  <option value="1">Fruits</option>
+  <option value="2">Programming</option>
+  <option value="3">Countries</option>
+  <option value="random" selected>Random</option>
+  </select>
+  <button id="new-game" type="button">New game</button>
+  </div>
+
+  <pre id="drawing" aria-label="Hangman drawing"></pre>
+  <div id="word" aria-label="Hidden word"></div>
+  <p id="message" role="status"></p>
+  <div id="letters" aria-label="Letter buttons"></div>
+  <p class="sub" id="score"></p>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+const CATEGORIES = ["Animals", "Fruits", "Programming", "Countries"];
+const WORDS = [
+  ["elephant", "giraffe", "penguin", "dolphin", "kangaroo", "octopus", "cheetah", "buffalo"],
+  ["mango", "banana", "orange", "papaya", "grapes", "peach", "melon", "cherry"],
+  ["compiler", "function", "variable", "pointer", "array", "loop", "string", "struct"],
+  ["india", "japan", "brazil", "canada", "egypt", "france", "nepal", "italy"]
+];
+const MAX_WRONG = 6;
+const STAGES = [
+  " +---+\n  |  |\n  |\n  |\n  |\n  |\n=========",
+  " +---+\n  |  |\n  O  |\n  |\n  |\n  |\n=========",
+  " +---+\n  |  |\n  O  |\n  |  |\n  |\n  |\n=========",
+  " +---+\n  |  |\n  O  |\n /|  |\n  |\n  |\n=========",
+  " +---+\n  |  |\n  O  |\n /|\\  |\n  |\n  |\n=========",
+  " +---+\n  |  |\n  O  |\n /|\\  |\n /  |\n  |\n=========",
+  " +---+\n  |  |\n  O  |\n /|\\  |\n / \\  |\n  |\n========="
+];
+
+let word = "";
+let categoryName = "";
+let guessed = new Set();
+let wrong = 0;
+let over = false;
+let wins = 0;
+let losses = 0;
+
+const drawingEl = document.getElementById("drawing");
+const wordEl = document.getElementById("word");
+const messageEl = document.getElementById("message");
+const lettersEl = document.getElementById("letters");
+const scoreEl = document.getElementById("score");
+const categoryEl = document.getElementById("category");
+
+function render() {
+  drawingEl.textContent = STAGES[wrong];
+  wordEl.textContent = [...word].map(ch => guessed.has(ch) ? ch : "_").join("");
+  scoreEl.textContent = "Session score — Wins: " + wins + " | Losses: " + losses +
+  " | Wrong guesses left: " + (MAX_WRONG - wrong);
+  for (const btn of lettersEl.children) {
+  const letter = btn.textContent;
+  btn.disabled = over || guessed.has(letter);
+  btn.classList.toggle("correct", guessed.has(letter) && word.includes(letter));
+  btn.classList.toggle("wrong", guessed.has(letter) && !word.includes(letter));
+  }
+}
+
+function newGame() {
+  let category = categoryEl.value === "random"
+  ? Math.floor(Math.random() * CATEGORIES.length)
+  : Number(categoryEl.value);
+  categoryName = CATEGORIES[category];
+  word = WORDS[category][Math.floor(Math.random() * WORDS[category].length)];
+  guessed = new Set();
+  wrong = 0;
+  over = false;
+  messageEl.textContent = "Category: " + categoryName + " — the word has " + word.length + " letters.";
+  render();
+}
+
+function guess(letter) {
+  if (over || guessed.has(letter)) return;
+  guessed.add(letter);
+  if (word.includes(letter)) {
+  messageEl.textContent = " Good guess! '" + letter + "' is in the word.";
+  } else {
+  wrong++;
+  messageEl.textContent = " Sorry, '" + letter + "' is not in the word.";
+  }
+  if ([...word].every(ch => guessed.has(ch))) {
+  over = true;
+  wins++;
+  messageEl.textContent = " You win! The word was \"" + word + "\".";
+  } else if (wrong >= MAX_WRONG) {
+  over = true;
+  losses++;
+  for (const ch of word) guessed.add(ch);
+  messageEl.textContent = " You lose! The word was \"" + word + "\".";
+  }
+  render();
+}
+
+for (let i = 0; i < 26; i++) {
+  const letter = String.fromCharCode(97 + i);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = letter;
+  btn.addEventListener("click", () => guess(letter));
+  lettersEl.appendChild(btn);
+}
+
+document.addEventListener("keydown", event => {
+  const letter = event.key.toLowerCase();
+  if (/^[a-z]$/.test(letter)) guess(letter);
+});
+document.getElementById("new-game").addEventListener("click", newGame);
+categoryEl.addEventListener("change", newGame);
+
+newGame();
+</script>
+</body>
+</html>

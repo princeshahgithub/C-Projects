@@ -1,4 +1,3 @@
-# Compiled binaries and object files
 *.o
 *.out
 *.exe
@@ -11,5 +10,4 @@
 /calculator
 /circular-queue
 
-# Editor / OS files
 .DS_Store
