@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C Projects — Basic to Advanced</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header, main, footer { max-width: 960px; margin: 0 auto; padding: 24px 20px; }
+  h1 { margin-bottom: 4px; }
+  .sub { color: var(--muted); margin-top: 0; }
+  .progress { background: var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin:20px 0; }
+  .bar { height:10px; background:#21262d; border-radius:5px; overflow:hidden; }
+  .bar > div { height:100%; width:60%; background:var(--green); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px; }
+  .card h2 { margin:0; font-size:1.1rem; }
+  .level { align-self:flex-start; font-size:.75rem; padding:2px 10px; border-radius:999px; border:1px solid var(--accent); color:var(--accent); }
+  .card p { color:var(--muted); margin:0; flex:1; }
+  code { background:#21262d; padding:2px 6px; border-radius:6px; font-size:.85em; }
+  .links { display:flex; gap:12px; flex-wrap:wrap; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .demo { font-weight:600; color:var(--green); }
+  footer { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1> C Programming Projects</h1>
+  <p class="sub">Beginner-friendly C projects in increasing difficulty, by
+  <a href="https://github.com/princeshahgithub">Prince Shah</a>.
+  Source code: <a href="https://github.com/princeshahgithub/C-Projects">github.com/princeshahgithub/C-Projects</a></p>
+  <div class="progress">
+  <strong>Progress: 6 of 10 projects</strong>
+  <div class="bar" role="progressbar" aria-valuenow="6" aria-valuemin="0" aria-valuemax="10"><div></div></div>
+  <p class="sub">P7–P10 coming next, each one level harder than the last.</p>
+  </div>
+</header>
+<main>
+  <div class="grid">
+  <section class="card">
+  <span class="level">P1 · Basic</span>
+  <h2>Calculator</h2>
+  <p>Basic arithmetic operations with a division-by-zero guard and validated input. Concepts: functions, <code>switch</code>, <code>double</code>.</p>
+  <div class="links"><a href="https://github.com/princeshahgithub/C-Projects/blob/main/P1-Simple-calculator.c">View C code</a></div>
+  </section>
+  <section class="card">
+  <span class="level">P2 · Basic</span>
+  <h2>ATM System</h2>
+  <p>Check balance, deposit, and withdraw money from a menu. Concepts: loops, functions returning values, conditionals.</p>
+  <div class="links"><a href="https://github.com/princeshahgithub/C-Projects/blob/main/P2-ATM-System.c">View C code</a></div>
+  </section>
+  <section class="card">
+  <span class="level">P3 · Intermediate</span>
+  <h2>Student Record System</h2>
+  <p>Add, display, search, and delete student details, with duplicate roll-number checks. Concepts: structs, arrays of structs, CRUD.</p>
+  <div class="links"><a href="https://github.com/princeshahgithub/C-Projects/blob/main/P3-Student-Record-System.c">View C code</a></div>
+  </section>
+  <section class="card">
+  <span class="level">P4 · Intermediate</span>
+  <h2>Library Management System</h2>
+  <p>Add, display, search, and delete book records, with duplicate ID checks. Concepts: structs, arrays, searching.</p>
+  <div class="links"><a href="https://github.com/princeshahgithub/C-Projects/blob/main/P4-Library-Management-System.c">View C code</a></div>
+  </section>
+  <section class="card">
+  <span class="level">P5 · Intermediate</span>
+  <h2>Circular Queue</h2>
+  <p>Enqueue, dequeue, and display a wrap-around queue with full/empty checks. Concepts: data structures, modulo arithmetic, FIFO.</p>
+  <div class="links"><a href="https://github.com/princeshahgithub/C-Projects/blob/main/P5-Circular-Queue.c">View C code</a></div>
+  </section>
+  <section class="card">
+  <span class="level">P6 · Intermediate+</span>
+  <h2>Hangman Game</h2>
+  <p>Guess the hidden word letter by letter across four categories. Concepts: strings, character arrays, random selection, game state.</p>
+  <div class="links">
+  <a class="demo" href="hangman.html">Play the demo</a>
+  <a href="https://github.com/princeshahgithub/C-Projects/blob/main/P6-Hangman-Game.c">View C code</a>
+  </div>
+  </section>
+  </div>
+</main>
+<footer>
+  <p>Playable demos are JavaScript recreations that mirror the C programs so you can try them in the browser. The <code>.c</code> files in the repository are the real projects. Licensed under the MIT License.</p>
+</footer>
+</body>
+</html>
