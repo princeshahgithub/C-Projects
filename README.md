@@ -23,6 +23,7 @@ projects in your browser (JavaScript recreations that mirror the C programs).
 | `P4-Library-Management-System.c` | Library Management System | Intermediate | Add, display, search, and delete book records |
 | `P5-Circular-Queue.c` | Circular Queue | Intermediate | Enqueue, dequeue, and display a circular queue |
 | `P6-Hangman-Game.c` | Hangman Game | Intermediate+ | Guess the hidden word letter by letter across 4 categories — [play the demo](https://princeshahgithub.github.io/C-Projects/hangman.html) |
+| `P7-Hash-Table.c` | Hash Table Key-Value Store | Advanced | Insert, search, and delete key-value pairs with chaining — [try the demo](https://princeshahgithub.github.io/C-Projects/hash-table.html) |
 
 ## How to Run
 

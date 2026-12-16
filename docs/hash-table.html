@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P7 Hash Table Key-Value Store - Live Demo</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; --red:#f85149; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:1rem; flex:1; min-width:140px; }
+  button { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:1rem; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  #message { min-height:1.5em; color:var(--muted); }
+  .bucket { display:flex; gap:10px; padding:6px 0; border-bottom:1px solid var(--border); align-items:flex-start; }
+  .bucket:last-child { border-bottom:none; }
+  .bucket-num { color:var(--muted); min-width:84px; font-variant-numeric: tabular-nums; }
+  .chip { display:inline-block; border:1px solid var(--accent); color:var(--text); border-radius:999px; padding:2px 10px; margin:0 4px 4px 0; font-size:.9rem; }
+  .chip.found { border-color:var(--green); color:var(--green); }
+  .empty { color:var(--muted); }
+  .sub { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Back to all C Projects</a></p>
+  <h1>P7 - Hash Table Key-Value Store</h1>
+  <p class="sub">A playable demo of the C program
+    <a href="https://github.com/princeshahgithub/C-Projects/blob/main/P7-Hash-Table.c">P7-Hash-Table.c</a>.
+    Same rules: keys are hashed with djb2 into 16 buckets, collisions are handled by chaining,
+    and inserting an existing key updates its value.</p>
+
+  <div class="card">
+    <div class="row">
+      <input id="key" type="text" placeholder="Key, for example city" maxlength="49">
+      <input id="value" type="text" placeholder="Value, for example Mumbai" maxlength="99">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="insert" type="button">Insert or update</button>
+      <button id="search" type="button">Search</button>
+      <button id="delete" type="button">Delete</button>
+      <button id="sample" type="button">Load sample data</button>
+      <button id="clear" type="button">Clear all</button>
+    </div>
+    <p id="message" role="status"></p>
+    <p class="sub" id="stats"></p>
+  </div>
+
+  <div class="card" id="buckets" aria-label="Hash table buckets"></div>
+</main>
+
+<script>
+"use strict";
+
+const TABLE_SIZE = 16;
+const SAMPLES = [
+  ["name", "Prince"],
+  ["language", "C"],
+  ["project", "Hash Table"],
+  ["city", "Mumbai"],
+  ["country", "India"],
+  ["fruit", "Mango"],
+  ["animal", "Elephant"],
+  ["color", "Blue"]
+];
+
+let table = Array.from({ length: TABLE_SIZE }, () => []);
+let entryCount = 0;
+let highlightedKey = null;
+
+const keyEl = document.getElementById("key");
+const valueEl = document.getElementById("value");
+const messageEl = document.getElementById("message");
+const statsEl = document.getElementById("stats");
+const bucketsEl = document.getElementById("buckets");
+
+function hashKey(key) {
+  let hash = 5381n;
+  for (let i = 0; i < key.length; i++) {
+    hash = hash * 33n + BigInt(key.charCodeAt(i) & 0xff);
+  }
+  return Number(hash % BigInt(TABLE_SIZE));
+}
+
+function findEntry(key) {
+  return table[hashKey(key)].find(entry => entry.key === key) || null;
+}
+
+function insertEntry(key, value) {
+  const existing = findEntry(key);
+  if (existing) {
+    existing.value = value;
+    return 0;
+  }
+  table[hashKey(key)].unshift({ key: key, value: value });
+  entryCount++;
+  return 1;
+}
+
+function deleteEntry(key) {
+  const bucket = table[hashKey(key)];
+  const index = bucket.findIndex(entry => entry.key === key);
+  if (index === -1) return 0;
+  bucket.splice(index, 1);
+  entryCount--;
+  return 1;
+}
+
+function render() {
+  bucketsEl.innerHTML = "";
+  let used = 0;
+  let longest = 0;
+  let collisions = 0;
+  table.forEach((bucket, i) => {
+    if (bucket.length > 0) {
+      used++;
+      collisions += bucket.length - 1;
+    }
+    longest = Math.max(longest, bucket.length);
+    const row = document.createElement("div");
+    row.className = "bucket";
+    const num = document.createElement("span");
+    num.className = "bucket-num";
+    num.textContent = "Bucket " + i + ":";
+    row.appendChild(num);
+    const cell = document.createElement("span");
+    if (bucket.length === 0) {
+      cell.className = "empty";
+      cell.textContent = "(empty)";
+    } else {
+      bucket.forEach((entry, j) => {
+        if (j > 0) cell.appendChild(document.createTextNode(" -> "));
+        const chip = document.createElement("span");
+        chip.className = "chip" + (entry.key === highlightedKey ? " found" : "");
+        chip.textContent = entry.key + " = " + entry.value;
+        cell.appendChild(chip);
+      });
+    }
+    row.appendChild(cell);
+    bucketsEl.appendChild(row);
+  });
+  statsEl.textContent = "Entries: " + entryCount +
+    " | Buckets used: " + used + " of " + TABLE_SIZE +
+    " | Load factor: " + (entryCount / TABLE_SIZE).toFixed(2) +
+    " | Longest chain: " + longest +
+    " | Collisions: " + collisions;
+}
+
+function readKey() {
+  return keyEl.value.trim();
+}
+
+document.getElementById("insert").addEventListener("click", () => {
+  const key = readKey();
+  const value = valueEl.value.trim();
+  if (!key) {
+    messageEl.textContent = "Key cannot be empty. Entry not added.";
+    return;
+  }
+  const result = insertEntry(key, value);
+  highlightedKey = key;
+  messageEl.textContent = result === 1
+    ? "Inserted \"" + key + "\" into bucket " + hashKey(key) + "."
+    : "Key \"" + key + "\" already existed. Value updated.";
+  render();
+});
+
+document.getElementById("search").addEventListener("click", () => {
+  const key = readKey();
+  const entry = key ? findEntry(key) : null;
+  highlightedKey = entry ? key : null;
+  messageEl.textContent = entry
+    ? "Found in bucket " + hashKey(key) + ": " + entry.key + " = " + entry.value
+    : "Key \"" + key + "\" not found.";
+  render();
+});
+
+document.getElementById("delete").addEventListener("click", () => {
+  const key = readKey();
+  highlightedKey = null;
+  messageEl.textContent = key && deleteEntry(key)
+    ? "Deleted \"" + key + "\"."
+    : "Key \"" + key + "\" not found. Nothing deleted.";
+  render();
+});
+
+document.getElementById("sample").addEventListener("click", () => {
+  let added = 0;
+  SAMPLES.forEach(pair => {
+    if (insertEntry(pair[0], pair[1]) === 1) added++;
+  });
+  highlightedKey = null;
+  messageEl.textContent = "Sample data loaded: " + added + " new entries added.";
+  render();
+});
+
+document.getElementById("clear").addEventListener("click", () => {
+  table = Array.from({ length: TABLE_SIZE }, () => []);
+  entryCount = 0;
+  highlightedKey = null;
+  messageEl.textContent = "Hash table cleared.";
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
