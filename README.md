@@ -24,6 +24,7 @@ projects in your browser (JavaScript recreations that mirror the C programs).
 | `P5-Circular-Queue.c` | Circular Queue | Intermediate | Enqueue, dequeue, and display a circular queue |
 | `P6-Hangman-Game.c` | Hangman Game | Intermediate+ | Guess the hidden word letter by letter across 4 categories — [play the demo](https://princeshahgithub.github.io/C-Projects/hangman.html) |
 | `P7-Hash-Table.c` | Hash Table Key-Value Store | Advanced | Insert, search, and delete key-value pairs with chaining — [try the demo](https://princeshahgithub.github.io/C-Projects/hash-table.html) |
+| `P8-Graph-Path-Finder.c` | Graph Path Finder | Advanced+ | Shortest route between cities with Dijkstra's algorithm, plus BFS and DFS — [try the demo](https://princeshahgithub.github.io/C-Projects/graph-path-finder.html) |
 
 ## How to Run
 

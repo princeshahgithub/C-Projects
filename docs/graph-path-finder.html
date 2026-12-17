@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P8 Graph Path Finder - Live Demo</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 20px; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  select, input { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:1rem; }
+  button { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:1rem; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  #message { min-height:1.5em; color:var(--muted); }
+  .sub { color:var(--muted); }
+  svg { width:100%; height:auto; display:block; }
+  .road { stroke:#30363d; stroke-width:2; }
+  .road.route { stroke:var(--green); stroke-width:4; }
+  .road-label { fill:var(--muted); font-size:12px; text-anchor:middle; }
+  .city-dot { fill:#21262d; stroke:var(--accent); stroke-width:2; }
+  .city-dot.route { stroke:var(--green); fill:#12351c; }
+  .city-label { fill:var(--text); font-size:13px; text-anchor:middle; font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Back to all C Projects</a></p>
+  <h1>P8 - Graph Path Finder</h1>
+  <p class="sub">A playable demo of the C program
+    <a href="https://github.com/princeshahgithub/C-Projects/blob/main/P8-Graph-Path-Finder.c">P8-Graph-Path-Finder.c</a>.
+    Same sample map and rules: cities are vertices, roads are weighted edges, and the shortest
+    route is found with Dijkstra's algorithm.</p>
+
+  <div class="card">
+    <div class="row">
+      <label for="from">From</label>
+      <select id="from"></select>
+      <label for="to">To</label>
+      <select id="to"></select>
+      <button id="route" type="button">Find shortest route</button>
+      <button id="bfs" type="button">Breadth-first</button>
+      <button id="dfs" type="button">Depth-first</button>
+    </div>
+    <p id="message" role="status"></p>
+  </div>
+
+  <div class="card">
+    <svg id="map" viewBox="0 0 760 520" role="img" aria-label="Map of cities and roads"></svg>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+const CITIES = {
+  Mumbai: [110, 150],
+  Nashik: [230, 90],
+  Pune: [170, 250],
+  Aurangabad: [360, 130],
+  Kolhapur: [150, 380],
+  Solapur: [330, 320],
+  Nagpur: [620, 110],
+  Belagavi: [170, 450],
+  Hyderabad: [520, 330],
+  Hubli: [250, 470],
+  Bengaluru: [470, 460]
+};
+
+const ROADS = [
+  ["Mumbai", "Pune", 150],
+  ["Mumbai", "Nashik", 170],
+  ["Pune", "Nashik", 210],
+  ["Pune", "Kolhapur", 230],
+  ["Nashik", "Aurangabad", 190],
+  ["Aurangabad", "Nagpur", 480],
+  ["Pune", "Solapur", 250],
+  ["Solapur", "Hyderabad", 300],
+  ["Kolhapur", "Belagavi", 110],
+  ["Belagavi", "Hubli", 100],
+  ["Hubli", "Bengaluru", 410],
+  ["Hyderabad", "Bengaluru", 570]
+];
+
+const adjacency = {};
+Object.keys(CITIES).forEach(city => { adjacency[city] = []; });
+ROADS.forEach(road => {
+  adjacency[road[0]].push({ to: road[1], distance: road[2] });
+  adjacency[road[1]].push({ to: road[0], distance: road[2] });
+});
+
+const fromEl = document.getElementById("from");
+const toEl = document.getElementById("to");
+const messageEl = document.getElementById("message");
+const mapEl = document.getElementById("map");
+let routeCities = new Set();
+let routeRoads = new Set();
+
+Object.keys(CITIES).forEach(city => {
+  fromEl.add(new Option(city, city));
+  toEl.add(new Option(city, city));
+});
+fromEl.value = "Mumbai";
+toEl.value = "Bengaluru";
+
+function roadKey(a, b) {
+  return [a, b].sort().join("|");
+}
+
+function render() {
+  const NS = "http://www.w3.org/2000/svg";
+  mapEl.innerHTML = "";
+  ROADS.forEach(road => {
+    const a = CITIES[road[0]];
+    const b = CITIES[road[1]];
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("x1", a[0]);
+    line.setAttribute("y1", a[1]);
+    line.setAttribute("x2", b[0]);
+    line.setAttribute("y2", b[1]);
+    line.setAttribute("class", "road" + (routeRoads.has(roadKey(road[0], road[1])) ? " route" : ""));
+    mapEl.appendChild(line);
+    const label = document.createElementNS(NS, "text");
+    label.setAttribute("x", (a[0] + b[0]) / 2);
+    label.setAttribute("y", (a[1] + b[1]) / 2 - 4);
+    label.setAttribute("class", "road-label");
+    label.textContent = road[2];
+    mapEl.appendChild(label);
+  });
+  Object.keys(CITIES).forEach(city => {
+    const pos = CITIES[city];
+    const dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", pos[0]);
+    dot.setAttribute("cy", pos[1]);
+    dot.setAttribute("r", 9);
+    dot.setAttribute("class", "city-dot" + (routeCities.has(city) ? " route" : ""));
+    mapEl.appendChild(dot);
+    const label = document.createElementNS(NS, "text");
+    label.setAttribute("x", pos[0]);
+    label.setAttribute("y", pos[1] - 16);
+    label.setAttribute("class", "city-label");
+    label.textContent = city;
+    mapEl.appendChild(label);
+  });
+}
+
+function shortestPath(start, goal) {
+  const distance = {};
+  const previous = {};
+  const visited = new Set();
+  Object.keys(CITIES).forEach(city => { distance[city] = Infinity; });
+  distance[start] = 0;
+  while (true) {
+    let current = null;
+    let best = Infinity;
+    Object.keys(CITIES).forEach(city => {
+      if (!visited.has(city) && distance[city] < best) {
+        best = distance[city];
+        current = city;
+      }
+    });
+    if (current === null) break;
+    visited.add(current);
+    if (current === goal) break;
+    adjacency[current].forEach(edge => {
+      const candidate = distance[current] + edge.distance;
+      if (candidate < distance[edge.to]) {
+        distance[edge.to] = candidate;
+        previous[edge.to] = current;
+      }
+    });
+  }
+  if (distance[goal] === Infinity) return null;
+  const path = [];
+  let step = goal;
+  while (step !== undefined) {
+    path.unshift(step);
+    step = previous[step];
+  }
+  return { path: path, total: distance[goal] };
+}
+
+document.getElementById("route").addEventListener("click", () => {
+  const result = shortestPath(fromEl.value, toEl.value);
+  routeCities = new Set(result ? result.path : []);
+  routeRoads = new Set();
+  if (result) {
+    for (let i = 0; i + 1 < result.path.length; i++) {
+      routeRoads.add(roadKey(result.path[i], result.path[i + 1]));
+    }
+    messageEl.textContent = "Shortest route from " + fromEl.value + " to " + toEl.value +
+      ": " + result.total + " km via " + result.path.join(" -> ") + ".";
+  } else {
+    messageEl.textContent = "No route exists from " + fromEl.value + " to " + toEl.value + ".";
+  }
+  render();
+});
+
+document.getElementById("bfs").addEventListener("click", () => {
+  const visited = new Set([fromEl.value]);
+  const queue = [fromEl.value];
+  const order = [];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    order.push(current);
+    adjacency[current].forEach(edge => {
+      if (!visited.has(edge.to)) {
+        visited.add(edge.to);
+        queue.push(edge.to);
+      }
+    });
+  }
+  routeCities = new Set(order);
+  routeRoads = new Set();
+  messageEl.textContent = "Breadth-first traversal from " + fromEl.value + ": " + order.join(", ") + ".";
+  render();
+});
+
+document.getElementById("dfs").addEventListener("click", () => {
+  const visited = new Set();
+  const order = [];
+  function visit(city) {
+    visited.add(city);
+    order.push(city);
+    adjacency[city].forEach(edge => {
+      if (!visited.has(edge.to)) visit(edge.to);
+    });
+  }
+  visit(fromEl.value);
+  routeCities = new Set(order);
+  routeRoads = new Set();
+  messageEl.textContent = "Depth-first traversal from " + fromEl.value + ": " + order.join(", ") + ".";
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
