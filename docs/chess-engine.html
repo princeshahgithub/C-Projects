@@ -139,7 +139,7 @@ function pieceType(piece) { return Math.abs(piece); }
 function pieceColor(piece) { return piece > 0 ? WHITE : (piece < 0 ? BLACK : 0); }
 function encodeMove(from, to, promotion, flags) { return from | (to << 6) | (promotion << 12) | (flags << 15); }
 function moveFrom(move) { return move & 63; }
-function moveTo(move) { return (move >> 6) & 63; }
+function moveToSquare(move) { return (move >> 6) & 63; }
 function movePromotion(move) { return (move >> 12) & 7; }
 function moveFlags(move) { return (move >> 15) & 15; }
 
@@ -335,7 +335,7 @@ function generatePseudoMoves(pos) {
 }
 
 function applyMove(pos, move) {
-  var from = moveFrom(move), to = moveTo(move);
+  var from = moveFrom(move), to = moveToSquare(move);
   var promotion = movePromotion(move), flags = moveFlags(move);
   var piece = pos.board[from];
   var captured = pos.board[to];
@@ -427,7 +427,7 @@ function insufficientMaterial(pos) {
 }
 
 function moveOrderScore(pos, move) {
-  var captured = pos.board[moveTo(move)];
+  var captured = pos.board[moveToSquare(move)];
   var score = 0;
   if (moveFlags(move) & FLAG_EN_PASSANT) { captured = -pos.side * PAWN; }
   if (captured !== EMPTY) {
@@ -456,7 +456,7 @@ function quiescence(pos, alpha, beta, ply) {
   }
   orderMoves(pos, moves);
   for (i = 0; i < moves.length; i++) {
-    if (pos.board[moveTo(moves[i])] === EMPTY &&
+    if (pos.board[moveToSquare(moves[i])] === EMPTY &&
         !(moveFlags(moves[i]) & FLAG_EN_PASSANT) &&
         !movePromotion(moves[i])) { continue; }
     var next = clonePosition(pos);
@@ -506,7 +506,7 @@ function findBestMove(pos, depth) {
 }
 
 function moveToString(move) {
-  var from = moveFrom(move), to = moveTo(move), promotion = movePromotion(move);
+  var from = moveFrom(move), to = moveToSquare(move), promotion = movePromotion(move);
   var text = "abcdefgh"[fileOf(from)] + (rankOf(from) + 1) +
              "abcdefgh"[fileOf(to)] + (rankOf(to) + 1);
   if (promotion) {
@@ -593,7 +593,7 @@ if (typeof document !== "undefined") {
     var files = humanSide === WHITE ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
     var targets = selected >= 0 ? legalTargetsFrom(selected) : [];
     var targetSquares = {};
-    targets.forEach(function (move) { targetSquares[moveTo(move)] = true; });
+    targets.forEach(function (move) { targetSquares[moveToSquare(move)] = true; });
     var checkSquare = inCheck(pos, pos.side) ? findKing(pos, pos.side) : -1;
     boardEl.innerHTML = "";
     ranks.forEach(function (rank) {
@@ -604,7 +604,7 @@ if (typeof document !== "undefined") {
         button.type = "button";
         button.className = "square " + ((file + rank) % 2 === 1 ? "light" : "dark");
         if (square === selected) { button.className += " selected"; }
-        if (lastMove && (square === moveFrom(lastMove) || square === moveTo(lastMove))) {
+        if (lastMove && (square === moveFrom(lastMove) || square === moveToSquare(lastMove))) {
           button.className += " last";
         }
         if (square === checkSquare) { button.className += " check"; }
@@ -703,7 +703,7 @@ if (typeof document !== "undefined") {
     var piece = pos.board[square];
     if (selected >= 0) {
       var candidates = legalTargetsFrom(selected).filter(function (move) {
-        return moveTo(move) === square;
+        return moveToSquare(move) === square;
       });
       if (candidates.length > 1) {
         pendingPromotions = candidates;

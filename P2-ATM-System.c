@@ -50,9 +50,9 @@ static float deposit(float balance) {
 
   if (amount > 0) {
   balance += amount;
-  printf("₹%.2f deposited successfully!\n", amount);
+  printf("\n₹%.2f deposited successfully!\n", amount);
   } else {
-  printf("Invalid amount. Deposit failed.\n");
+  printf("\nInvalid amount. Deposit failed.\n");
   }
 
   return balance;
@@ -67,11 +67,11 @@ static float withdraw(float balance) {
 
   if (amount > 0 && amount <= balance) {
   balance -= amount;
-  printf("₹%.2f withdrawn successfully!\n", amount);
+  printf("\n₹%.2f withdrawn successfully!\n", amount);
   } else if (amount > balance) {
-  printf("Insufficient balance! Withdrawal failed.\n");
+  printf("\nInsufficient balance! Withdrawal failed.\n");
   } else {
-  printf("Invalid amount. Withdrawal failed.\n");
+  printf("\nInvalid amount. Withdrawal failed.\n");
   }
 
   return balance;
