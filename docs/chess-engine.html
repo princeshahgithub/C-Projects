@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P9 Chess Engine with Minimax — Demo</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; --light:#ebecd0; --dark:#739552; --sel:#f6f669; --last:#f5f682; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header, main, footer { max-width: 960px; margin: 0 auto; padding: 20px; }
+  h1 { margin-bottom: 4px; font-size: 1.6rem; }
+  .sub { color: var(--muted); margin-top: 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .layout { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
+  .board-wrap { flex: 0 1 520px; min-width: 300px; }
+  .board { display:grid; grid-template-columns: repeat(8, 1fr); border: 3px solid var(--border); border-radius: 8px; overflow:hidden; }
+  .square { aspect-ratio: 1 / 1; border:0; padding:0; margin:0; font-size: clamp(26px, 6.5vw, 46px); line-height:1; cursor:pointer; position:relative; display:flex; align-items:center; justify-content:center; }
+  .square.light { background: var(--light); }
+  .square.dark { background: var(--dark); }
+  .square.selected { box-shadow: inset 0 0 0 4px var(--sel); }
+  .square.last { box-shadow: inset 0 0 0 4px rgba(246,246,105,.75); }
+  .square.check { box-shadow: inset 0 0 0 4px #e5534b; }
+  .square .dot { position:absolute; width:26%; height:26%; border-radius:50%; background: rgba(20,40,20,.35); pointer-events:none; }
+  .square .ring { position:absolute; inset:4%; border-radius:50%; border: 5px solid rgba(20,40,20,.35); pointer-events:none; }
+  .piece-white { color:#ffffff; text-shadow: 0 0 2px #000, 0 2px 3px rgba(0,0,0,.55); }
+  .piece-black { color:#111111; text-shadow: 0 0 2px rgba(255,255,255,.35), 0 2px 3px rgba(0,0,0,.35); }
+  .coord { position:absolute; font-size: 11px; font-weight:700; pointer-events:none; }
+  .coord.file { right:3px; bottom:2px; }
+  .coord.rank { left:3px; top:2px; }
+  .light .coord { color: var(--dark); }
+  .dark .coord { color: var(--light); }
+  .panel { flex: 1 1 280px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .status { font-size:1.05rem; font-weight:600; min-height:1.4em; }
+  .captured { color:var(--muted); min-height:1.5em; font-size:1.15rem; letter-spacing:2px; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button.action, select { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-size:.95rem; cursor:pointer; }
+  button.action:hover, select:hover { border-color: var(--accent); }
+  button.action:disabled { opacity:.45; cursor:default; }
+  label { color: var(--muted); font-size:.95rem; }
+  .moves { background:#0d1117; border:1px solid var(--border); border-radius:8px; padding:10px 14px; max-height:220px; overflow-y:auto; font-family: ui-monospace, Consolas, monospace; font-size:.92rem; line-height:1.7; }
+  .moves .num { color: var(--muted); }
+  .promo { display:none; gap:8px; align-items:center; }
+  .promo button { font-size:30px; background:#21262d; border:1px solid var(--border); border-radius:8px; padding:2px 12px; cursor:pointer; }
+  footer { color: var(--muted); font-size:.9rem; }
+  code { background:#21262d; padding:2px 6px; border-radius:6px; font-size:.88em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>P9 · Chess Engine with Minimax</h1>
+  <p class="sub">Playable demo mirroring the C program <code>P9-Chess-Engine.c</code>: full legal move generation
+  (castling, en passant, promotion), minimax search with alpha-beta pruning, capture-first move ordering,
+  quiescence search, and piece-square table evaluation.
+  <a href="index.html">Back to all projects</a> ·
+  <a href="https://github.com/princeshahgithub/C-Projects/blob/main/P9-Chess-Engine.c">View C code</a></p>
+</header>
+<main>
+  <div class="layout">
+    <div class="board-wrap">
+      <div class="captured" id="capturedTop"></div>
+      <div class="board" id="board"></div>
+      <div class="captured" id="capturedBottom"></div>
+    </div>
+    <div class="panel">
+      <div class="status" id="status">White to move.</div>
+      <div class="promo" id="promo">
+        <span>Promote to:</span>
+        <span id="promoButtons"></span>
+      </div>
+      <div class="controls">
+        <button class="action" id="newGame" type="button">New game</button>
+        <button class="action" id="undo" type="button">Undo</button>
+        <button class="action" id="flip" type="button">Play as Black</button>
+      </div>
+      <div class="controls">
+        <label for="depth">Difficulty (search depth)</label>
+        <select id="depth">
+          <option value="1">1 — Easiest</option>
+          <option value="2">2 — Easy</option>
+          <option value="3" selected>3 — Medium</option>
+          <option value="4">4 — Hardest</option>
+        </select>
+      </div>
+      <div class="moves" id="moveList">No moves yet.</div>
+      <p class="sub">Click a piece, then click a highlighted square. Promotion defaults to a queen
+      unless you pick another piece when asked. The C version takes moves like <code>e2e4</code>
+      and includes a perft test proving its move generator: perft(3) = 8902 from the start position.</p>
+    </div>
+  </div>
+</main>
+<footer>
+  <p>This demo is a JavaScript recreation that mirrors the C program so you can play in the browser.
+  The <code>.c</code> file in the repository is the real project. Licensed under the MIT License.</p>
+</footer>
+<script>
+"use strict";
+var EMPTY = 0, PAWN = 1, KNIGHT = 2, BISHOP = 3, ROOK = 4, QUEEN = 5, KING = 6;
+var WHITE = 1, BLACK = -1;
+var FLAG_EN_PASSANT = 1, FLAG_CASTLE_KING = 2, FLAG_CASTLE_QUEEN = 4, FLAG_DOUBLE_PUSH = 8;
+var CASTLE_WHITE_KING = 1, CASTLE_WHITE_QUEEN = 2, CASTLE_BLACK_KING = 4, CASTLE_BLACK_QUEEN = 8;
+var MATE_SCORE = 100000, INF_SCORE = 1000000;
+var PIECE_VALUE = [0, 100, 320, 330, 500, 900, 20000];
+var PAWN_TABLE = [
+  0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10,
+  5,5,10,25,25,10,5,5, 0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5,
+  5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0];
+var KNIGHT_TABLE = [
+  -50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40,
+  -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30,
+  -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30,
+  -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50];
+var BISHOP_TABLE = [
+  -20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10,
+  -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10,
+  -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10,
+  -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20];
+var ROOK_TABLE = [
+  0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5,
+  -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5,
+  -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0];
+var QUEEN_TABLE = [
+  -20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10,
+  -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, 0,0,5,5,5,5,0,0,
+  -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20];
+var KING_TABLE = [
+  -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30,
+  -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30,
+  -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10,
+  20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20];
+var TABLES = [null, PAWN_TABLE, KNIGHT_TABLE, BISHOP_TABLE, ROOK_TABLE, QUEEN_TABLE, KING_TABLE];
+var searchNodes = 0;
+
+function makeSquare(file, rank) { return rank * 8 + file; }
+function fileOf(square) { return square % 8; }
+function rankOf(square) { return Math.floor(square / 8); }
+function pieceType(piece) { return Math.abs(piece); }
+function pieceColor(piece) { return piece > 0 ? WHITE : (piece < 0 ? BLACK : 0); }
+function encodeMove(from, to, promotion, flags) { return from | (to << 6) | (promotion << 12) | (flags << 15); }
+function moveFrom(move) { return move & 63; }
+function moveTo(move) { return (move >> 6) & 63; }
+function movePromotion(move) { return (move >> 12) & 7; }
+function moveFlags(move) { return (move >> 15) & 15; }
+
+function startPosition() {
+  var backRank = [ROOK, KNIGHT, BISHOP, QUEEN, KING, BISHOP, KNIGHT, ROOK];
+  var board = [];
+  var i;
+  for (i = 0; i < 64; i++) { board.push(EMPTY); }
+  for (i = 0; i < 8; i++) {
+    board[makeSquare(i, 0)] = backRank[i];
+    board[makeSquare(i, 1)] = PAWN;
+    board[makeSquare(i, 6)] = -PAWN;
+    board[makeSquare(i, 7)] = -backRank[i];
+  }
+  return { board: board, side: WHITE, castling: 15, enPassant: -1, halfmove: 0, fullmove: 1 };
+}
+
+function clonePosition(pos) {
+  return { board: pos.board.slice(), side: pos.side, castling: pos.castling,
+           enPassant: pos.enPassant, halfmove: pos.halfmove, fullmove: pos.fullmove };
+}
+
+function findKing(pos, color) {
+  var i;
+  for (i = 0; i < 64; i++) {
+    if (pos.board[i] === color * KING) { return i; }
+  }
+  return -1;
+}
+
+function isSquareAttacked(pos, square, by) {
+  var knightOffsets = [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+  var kingOffsets = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+  var rookDirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  var bishopDirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  var file = fileOf(square), rank = rankOf(square), i, f, r, piece;
+  var pawnRank = rank - by;
+  if (pawnRank >= 0 && pawnRank < 8) {
+    if (file > 0 && pos.board[makeSquare(file - 1, pawnRank)] === by * PAWN) { return true; }
+    if (file < 7 && pos.board[makeSquare(file + 1, pawnRank)] === by * PAWN) { return true; }
+  }
+  for (i = 0; i < 8; i++) {
+    f = file + knightOffsets[i][0]; r = rank + knightOffsets[i][1];
+    if (f >= 0 && f < 8 && r >= 0 && r < 8 && pos.board[makeSquare(f, r)] === by * KNIGHT) { return true; }
+  }
+  for (i = 0; i < 8; i++) {
+    f = file + kingOffsets[i][0]; r = rank + kingOffsets[i][1];
+    if (f >= 0 && f < 8 && r >= 0 && r < 8 && pos.board[makeSquare(f, r)] === by * KING) { return true; }
+  }
+  for (i = 0; i < 4; i++) {
+    f = file; r = rank;
+    for (;;) {
+      f += rookDirs[i][0]; r += rookDirs[i][1];
+      if (f < 0 || f > 7 || r < 0 || r > 7) { break; }
+      piece = pos.board[makeSquare(f, r)];
+      if (piece !== EMPTY) {
+        if (piece === by * ROOK || piece === by * QUEEN) { return true; }
+        break;
+      }
+    }
+  }
+  for (i = 0; i < 4; i++) {
+    f = file; r = rank;
+    for (;;) {
+      f += bishopDirs[i][0]; r += bishopDirs[i][1];
+      if (f < 0 || f > 7 || r < 0 || r > 7) { break; }
+      piece = pos.board[makeSquare(f, r)];
+      if (piece !== EMPTY) {
+        if (piece === by * BISHOP || piece === by * QUEEN) { return true; }
+        break;
+      }
+    }
+  }
+  return false;
+}
+
+function inCheck(pos, color) {
+  var king = findKing(pos, color);
+  return king >= 0 && isSquareAttacked(pos, king, -color);
+}
+
+function addPawnMove(moves, from, to, flags, promotionRank) {
+  if (rankOf(to) === promotionRank) {
+    moves.push(encodeMove(from, to, QUEEN, flags));
+    moves.push(encodeMove(from, to, ROOK, flags));
+    moves.push(encodeMove(from, to, BISHOP, flags));
+    moves.push(encodeMove(from, to, KNIGHT, flags));
+  } else {
+    moves.push(encodeMove(from, to, 0, flags));
+  }
+}
+
+function generatePseudoMoves(pos) {
+  var knightOffsets = [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+  var kingOffsets = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+  var rookDirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  var bishopDirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  var moves = [];
+  var square, i;
+  for (square = 0; square < 64; square++) {
+    var piece = pos.board[square];
+    var type, file, rank;
+    if (piece === EMPTY || pieceColor(piece) !== pos.side) { continue; }
+    type = pieceType(piece); file = fileOf(square); rank = rankOf(square);
+    if (type === PAWN) {
+      var dir = pos.side;
+      var startRank = pos.side === WHITE ? 1 : 6;
+      var promotionRank = pos.side === WHITE ? 7 : 0;
+      var oneRank = rank + dir;
+      if (oneRank >= 0 && oneRank < 8) {
+        var one = makeSquare(file, oneRank);
+        if (pos.board[one] === EMPTY) {
+          addPawnMove(moves, square, one, 0, promotionRank);
+          if (rank === startRank && pos.board[makeSquare(file, rank + 2 * dir)] === EMPTY) {
+            moves.push(encodeMove(square, makeSquare(file, rank + 2 * dir), 0, FLAG_DOUBLE_PUSH));
+          }
+        }
+        for (i = -1; i <= 1; i += 2) {
+          var captureFile = file + i;
+          if (captureFile < 0 || captureFile > 7) { continue; }
+          var target = makeSquare(captureFile, oneRank);
+          var captured = pos.board[target];
+          if (captured !== EMPTY && pieceColor(captured) === -pos.side) {
+            addPawnMove(moves, square, target, 0, promotionRank);
+          } else if (target === pos.enPassant) {
+            moves.push(encodeMove(square, target, 0, FLAG_EN_PASSANT));
+          }
+        }
+      }
+    } else if (type === KNIGHT || type === KING) {
+      var offsets = type === KNIGHT ? knightOffsets : kingOffsets;
+      for (i = 0; i < 8; i++) {
+        var f = file + offsets[i][0], r = rank + offsets[i][1];
+        if (f < 0 || f > 7 || r < 0 || r > 7) { continue; }
+        var targetSq = makeSquare(f, r);
+        var cap = pos.board[targetSq];
+        if (cap === EMPTY || pieceColor(cap) === -pos.side) {
+          moves.push(encodeMove(square, targetSq, 0, 0));
+        }
+      }
+      if (type === KING) {
+        var homeRank = pos.side === WHITE ? 0 : 7;
+        var kingSide = pos.side === WHITE ? CASTLE_WHITE_KING : CASTLE_BLACK_KING;
+        var queenSide = pos.side === WHITE ? CASTLE_WHITE_QUEEN : CASTLE_BLACK_QUEEN;
+        var enemy = -pos.side;
+        if (square === makeSquare(4, homeRank) && !isSquareAttacked(pos, square, enemy)) {
+          if ((pos.castling & kingSide) &&
+              pos.board[makeSquare(5, homeRank)] === EMPTY &&
+              pos.board[makeSquare(6, homeRank)] === EMPTY &&
+              pos.board[makeSquare(7, homeRank)] === pos.side * ROOK &&
+              !isSquareAttacked(pos, makeSquare(5, homeRank), enemy) &&
+              !isSquareAttacked(pos, makeSquare(6, homeRank), enemy)) {
+            moves.push(encodeMove(square, makeSquare(6, homeRank), 0, FLAG_CASTLE_KING));
+          }
+          if ((pos.castling & queenSide) &&
+              pos.board[makeSquare(3, homeRank)] === EMPTY &&
+              pos.board[makeSquare(2, homeRank)] === EMPTY &&
+              pos.board[makeSquare(1, homeRank)] === EMPTY &&
+              pos.board[makeSquare(0, homeRank)] === pos.side * ROOK &&
+              !isSquareAttacked(pos, makeSquare(3, homeRank), enemy) &&
+              !isSquareAttacked(pos, makeSquare(2, homeRank), enemy)) {
+            moves.push(encodeMove(square, makeSquare(2, homeRank), 0, FLAG_CASTLE_QUEEN));
+          }
+        }
+      }
+    } else {
+      var dirSets = [];
+      if (type === ROOK || type === QUEEN) { dirSets.push(rookDirs); }
+      if (type === BISHOP || type === QUEEN) { dirSets.push(bishopDirs); }
+      dirSets.forEach(function (dirs) {
+        var d;
+        for (d = 0; d < 4; d++) {
+          var f2 = file, r2 = rank;
+          for (;;) {
+            f2 += dirs[d][0]; r2 += dirs[d][1];
+            if (f2 < 0 || f2 > 7 || r2 < 0 || r2 > 7) { break; }
+            var target2 = makeSquare(f2, r2);
+            var cap2 = pos.board[target2];
+            if (cap2 === EMPTY) {
+              moves.push(encodeMove(square, target2, 0, 0));
+            } else {
+              if (pieceColor(cap2) === -pos.side) {
+                moves.push(encodeMove(square, target2, 0, 0));
+              }
+              break;
+            }
+          }
+        }
+      });
+    }
+  }
+  return moves;
+}
+
+function applyMove(pos, move) {
+  var from = moveFrom(move), to = moveTo(move);
+  var promotion = movePromotion(move), flags = moveFlags(move);
+  var piece = pos.board[from];
+  var captured = pos.board[to];
+  var type = pieceType(piece);
+  if (flags & FLAG_EN_PASSANT) {
+    var capturedSquare = makeSquare(fileOf(to), rankOf(from));
+    captured = pos.board[capturedSquare];
+    pos.board[capturedSquare] = EMPTY;
+  }
+  pos.board[to] = promotion ? pos.side * promotion : piece;
+  pos.board[from] = EMPTY;
+  if (flags & FLAG_CASTLE_KING) {
+    var rankK = rankOf(from);
+    pos.board[makeSquare(5, rankK)] = pos.board[makeSquare(7, rankK)];
+    pos.board[makeSquare(7, rankK)] = EMPTY;
+  }
+  if (flags & FLAG_CASTLE_QUEEN) {
+    var rankQ = rankOf(from);
+    pos.board[makeSquare(3, rankQ)] = pos.board[makeSquare(0, rankQ)];
+    pos.board[makeSquare(0, rankQ)] = EMPTY;
+  }
+  if (type === KING) {
+    if (pos.side === WHITE) { pos.castling &= ~(CASTLE_WHITE_KING | CASTLE_WHITE_QUEEN); }
+    else { pos.castling &= ~(CASTLE_BLACK_KING | CASTLE_BLACK_QUEEN); }
+  }
+  if (from === makeSquare(0, 0) || to === makeSquare(0, 0)) { pos.castling &= ~CASTLE_WHITE_QUEEN; }
+  if (from === makeSquare(7, 0) || to === makeSquare(7, 0)) { pos.castling &= ~CASTLE_WHITE_KING; }
+  if (from === makeSquare(0, 7) || to === makeSquare(0, 7)) { pos.castling &= ~CASTLE_BLACK_QUEEN; }
+  if (from === makeSquare(7, 7) || to === makeSquare(7, 7)) { pos.castling &= ~CASTLE_BLACK_KING; }
+  pos.enPassant = -1;
+  if (flags & FLAG_DOUBLE_PUSH) {
+    pos.enPassant = makeSquare(fileOf(from), rankOf(from) + pos.side);
+  }
+  if (type === PAWN || captured !== EMPTY) { pos.halfmove = 0; } else { pos.halfmove++; }
+  if (pos.side === BLACK) { pos.fullmove++; }
+  pos.side = -pos.side;
+}
+
+function generateLegalMoves(pos) {
+  var pseudo = generatePseudoMoves(pos);
+  var legal = [];
+  var i;
+  for (i = 0; i < pseudo.length; i++) {
+    var next = clonePosition(pos);
+    applyMove(next, pseudo[i]);
+    if (!inCheck(next, pos.side)) { legal.push(pseudo[i]); }
+  }
+  return legal;
+}
+
+function perft(pos, depth) {
+  var moves, i, nodes = 0;
+  if (depth === 0) { return 1; }
+  moves = generateLegalMoves(pos);
+  if (depth === 1) { return moves.length; }
+  for (i = 0; i < moves.length; i++) {
+    var next = clonePosition(pos);
+    applyMove(next, moves[i]);
+    nodes += perft(next, depth - 1);
+  }
+  return nodes;
+}
+
+function squareTableValue(type, square, color) {
+  var file = fileOf(square), rank = rankOf(square);
+  var index = color === WHITE ? (7 - rank) * 8 + file : rank * 8 + file;
+  return TABLES[type][index];
+}
+
+function evaluate(pos) {
+  var score = 0, i;
+  for (i = 0; i < 64; i++) {
+    var piece = pos.board[i];
+    if (piece === EMPTY) { continue; }
+    var value = PIECE_VALUE[pieceType(piece)] + squareTableValue(pieceType(piece), i, pieceColor(piece));
+    score += piece > 0 ? value : -value;
+  }
+  return pos.side === WHITE ? score : -score;
+}
+
+function insufficientMaterial(pos) {
+  var minors = 0, i;
+  for (i = 0; i < 64; i++) {
+    var type = pieceType(pos.board[i]);
+    if (type === PAWN || type === ROOK || type === QUEEN) { return false; }
+    if (type === KNIGHT || type === BISHOP) { minors++; }
+  }
+  return minors <= 1;
+}
+
+function moveOrderScore(pos, move) {
+  var captured = pos.board[moveTo(move)];
+  var score = 0;
+  if (moveFlags(move) & FLAG_EN_PASSANT) { captured = -pos.side * PAWN; }
+  if (captured !== EMPTY) {
+    score += 10 * PIECE_VALUE[pieceType(captured)] -
+             Math.floor(PIECE_VALUE[pieceType(pos.board[moveFrom(move)])] / 10);
+  }
+  if (movePromotion(move)) { score += PIECE_VALUE[movePromotion(move)]; }
+  return score;
+}
+
+function orderMoves(pos, moves) {
+  moves.sort(function (a, b) { return moveOrderScore(pos, b) - moveOrderScore(pos, a); });
+  return moves;
+}
+
+function quiescence(pos, alpha, beta, ply) {
+  var standPat = evaluate(pos);
+  var moves, i;
+  searchNodes++;
+  if (ply >= 32) { return standPat; }
+  if (standPat >= beta) { return beta; }
+  if (standPat > alpha) { alpha = standPat; }
+  moves = generateLegalMoves(pos);
+  if (moves.length === 0) {
+    return inCheck(pos, pos.side) ? -MATE_SCORE + ply : 0;
+  }
+  orderMoves(pos, moves);
+  for (i = 0; i < moves.length; i++) {
+    if (pos.board[moveTo(moves[i])] === EMPTY &&
+        !(moveFlags(moves[i]) & FLAG_EN_PASSANT) &&
+        !movePromotion(moves[i])) { continue; }
+    var next = clonePosition(pos);
+    applyMove(next, moves[i]);
+    var score = -quiescence(next, -beta, -alpha, ply + 1);
+    if (score >= beta) { return beta; }
+    if (score > alpha) { alpha = score; }
+  }
+  return alpha;
+}
+
+function search(pos, depth, alpha, beta, ply) {
+  var moves, i;
+  searchNodes++;
+  if (pos.halfmove >= 100 || insufficientMaterial(pos)) { return 0; }
+  if (depth === 0) { return quiescence(pos, alpha, beta, ply); }
+  moves = generateLegalMoves(pos);
+  if (moves.length === 0) {
+    return inCheck(pos, pos.side) ? -MATE_SCORE + ply : 0;
+  }
+  orderMoves(pos, moves);
+  for (i = 0; i < moves.length; i++) {
+    var next = clonePosition(pos);
+    applyMove(next, moves[i]);
+    var score = -search(next, depth - 1, -beta, -alpha, ply + 1);
+    if (score >= beta) { return beta; }
+    if (score > alpha) { alpha = score; }
+  }
+  return alpha;
+}
+
+function findBestMove(pos, depth) {
+  var moves = generateLegalMoves(pos);
+  var alpha = -INF_SCORE;
+  var bestMove = 0, i;
+  searchNodes = 0;
+  if (moves.length === 0) { return { move: 0, score: 0, nodes: 0 }; }
+  orderMoves(pos, moves);
+  bestMove = moves[0];
+  for (i = 0; i < moves.length; i++) {
+    var next = clonePosition(pos);
+    applyMove(next, moves[i]);
+    var score = -search(next, depth - 1, -INF_SCORE, -alpha, 1);
+    if (score > alpha) { alpha = score; bestMove = moves[i]; }
+  }
+  return { move: bestMove, score: alpha, nodes: searchNodes };
+}
+
+function moveToString(move) {
+  var from = moveFrom(move), to = moveTo(move), promotion = movePromotion(move);
+  var text = "abcdefgh"[fileOf(from)] + (rankOf(from) + 1) +
+             "abcdefgh"[fileOf(to)] + (rankOf(to) + 1);
+  if (promotion) {
+    text += promotion === QUEEN ? "q" : promotion === ROOK ? "r" : promotion === BISHOP ? "b" : "n";
+  }
+  return text;
+}
+
+function gameResult(pos) {
+  var moves = generateLegalMoves(pos);
+  if (moves.length === 0) {
+    if (inCheck(pos, pos.side)) {
+      return "Checkmate. " + (pos.side === WHITE ? "Black" : "White") + " wins.";
+    }
+    return "Stalemate. The game is a draw.";
+  }
+  if (pos.halfmove >= 100) { return "Draw by the fifty-move rule."; }
+  if (insufficientMaterial(pos)) { return "Draw by insufficient material."; }
+  return null;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    startPosition: startPosition, generateLegalMoves: generateLegalMoves,
+    perft: perft, findBestMove: findBestMove, moveToString: moveToString,
+    applyMove: applyMove, clonePosition: clonePosition, gameResult: gameResult
+  };
+}
+
+if (typeof document !== "undefined") {
+  var GLYPHS = { "6": "♔", "5": "♕", "4": "♖", "3": "♗", "2": "♘", "1": "♙",
+                 "-6": "♚", "-5": "♛", "-4": "♜", "-3": "♝", "-2": "♞", "-1": "♟" };
+  var pos = startPosition();
+  var humanSide = WHITE;
+  var selected = -1;
+  var history = [];
+  var moveTexts = [];
+  var lastMove = null;
+  var thinking = false;
+  var pendingPromotions = null;
+
+  var boardEl = document.getElementById("board");
+  var statusEl = document.getElementById("status");
+  var moveListEl = document.getElementById("moveList");
+  var depthEl = document.getElementById("depth");
+  var promoEl = document.getElementById("promo");
+  var promoButtonsEl = document.getElementById("promoButtons");
+  var capturedTopEl = document.getElementById("capturedTop");
+  var capturedBottomEl = document.getElementById("capturedBottom");
+
+  function capturedText(color) {
+    var initial = [0, 8, 2, 2, 2, 1, 1];
+    var present = [0, 0, 0, 0, 0, 0, 0];
+    var text = "", type, i, j;
+    for (i = 0; i < 64; i++) {
+      if (pieceColor(pos.board[i]) === -color) { present[pieceType(pos.board[i])]++; }
+    }
+    for (type = QUEEN; type >= PAWN; type--) {
+      var missing = initial[type] - present[type];
+      for (j = 0; j < missing; j++) { text += GLYPHS[String(-color * type)]; }
+    }
+    return text;
+  }
+
+  function materialText() {
+    var score = 0, i;
+    for (i = 0; i < 64; i++) {
+      var piece = pos.board[i];
+      if (piece !== EMPTY && pieceType(piece) !== KING) {
+        score += piece > 0 ? PIECE_VALUE[pieceType(piece)] : -PIECE_VALUE[pieceType(piece)];
+      }
+    }
+    if (score === 0) { return ""; }
+    var leader = score > 0 ? "White" : "Black";
+    return " " + leader + " is up " + (Math.abs(score) / 100).toFixed(1) + " pawns.";
+  }
+
+  function legalTargetsFrom(square) {
+    return generateLegalMoves(pos).filter(function (move) { return moveFrom(move) === square; });
+  }
+
+  function render() {
+    var ranks = humanSide === WHITE ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+    var files = humanSide === WHITE ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+    var targets = selected >= 0 ? legalTargetsFrom(selected) : [];
+    var targetSquares = {};
+    targets.forEach(function (move) { targetSquares[moveTo(move)] = true; });
+    var checkSquare = inCheck(pos, pos.side) ? findKing(pos, pos.side) : -1;
+    boardEl.innerHTML = "";
+    ranks.forEach(function (rank) {
+      files.forEach(function (file) {
+        var square = makeSquare(file, rank);
+        var piece = pos.board[square];
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "square " + ((file + rank) % 2 === 1 ? "light" : "dark");
+        if (square === selected) { button.className += " selected"; }
+        if (lastMove && (square === moveFrom(lastMove) || square === moveTo(lastMove))) {
+          button.className += " last";
+        }
+        if (square === checkSquare) { button.className += " check"; }
+        button.setAttribute("aria-label", "abcdefgh"[file] + (rank + 1));
+        if (piece !== EMPTY) {
+          var span = document.createElement("span");
+          span.className = piece > 0 ? "piece-white" : "piece-black";
+          span.textContent = GLYPHS[String(piece)];
+          button.appendChild(span);
+        }
+        if (targetSquares[square]) {
+          var marker = document.createElement("span");
+          marker.className = piece !== EMPTY ? "ring" : "dot";
+          button.appendChild(marker);
+        }
+        if (file === files[0]) {
+          var rankLabel = document.createElement("span");
+          rankLabel.className = "coord rank";
+          rankLabel.textContent = String(rank + 1);
+          button.appendChild(rankLabel);
+        }
+        if (rank === ranks[7]) {
+          var fileLabel = document.createElement("span");
+          fileLabel.className = "coord file";
+          fileLabel.textContent = "abcdefgh"[file];
+          button.appendChild(fileLabel);
+        }
+        button.addEventListener("click", function () { onSquareClick(square); });
+        boardEl.appendChild(button);
+      });
+    });
+    var topColor = humanSide === WHITE ? BLACK : WHITE;
+    capturedTopEl.textContent = capturedText(topColor);
+    capturedBottomEl.textContent = capturedText(humanSide);
+    if (moveTexts.length === 0) {
+      moveListEl.textContent = "No moves yet.";
+    } else {
+      var html = "";
+      var i;
+      for (i = 0; i < moveTexts.length; i += 2) {
+        html += "<span class=\"num\">" + (i / 2 + 1) + ".</span> " + moveTexts[i] +
+                (moveTexts[i + 1] ? " " + moveTexts[i + 1] : "") + "<br>";
+      }
+      moveListEl.innerHTML = html;
+      moveListEl.scrollTop = moveListEl.scrollHeight;
+    }
+    document.getElementById("undo").disabled = history.length === 0 || thinking;
+  }
+
+  function setStatus(text) { statusEl.textContent = text; }
+
+  function updateStatus(extra) {
+    var result = gameResult(pos);
+    if (result) {
+      setStatus(result + materialText());
+      return true;
+    }
+    var sideName = pos.side === WHITE ? "White" : "Black";
+    var checkText = inCheck(pos, pos.side) ? " " + sideName + " is in check." : "";
+    setStatus((extra ? extra + " " : "") + sideName + " to move." + checkText + materialText());
+    return false;
+  }
+
+  function playMove(move) {
+    history.push(clonePosition(pos));
+    moveTexts.push(moveToString(move));
+    applyMove(pos, move);
+    lastMove = move;
+    selected = -1;
+    pendingPromotions = null;
+    promoEl.style.display = "none";
+    render();
+  }
+
+  function computerMove() {
+    if (gameResult(pos) || pos.side === humanSide) { updateStatus(); render(); return; }
+    thinking = true;
+    setStatus("Computer is thinking at depth " + depthEl.value + "...");
+    render();
+    setTimeout(function () {
+      var result = findBestMove(pos, parseInt(depthEl.value, 10));
+      thinking = false;
+      if (result.move) {
+        playMove(result.move);
+        updateStatus("Computer played " + moveTexts[moveTexts.length - 1] +
+                     " (score " + result.score + " centipawns, " + result.nodes + " positions).");
+      } else {
+        updateStatus();
+      }
+      render();
+    }, 60);
+  }
+
+  function onSquareClick(square) {
+    if (thinking || pendingPromotions || pos.side !== humanSide || gameResult(pos)) { return; }
+    var piece = pos.board[square];
+    if (selected >= 0) {
+      var candidates = legalTargetsFrom(selected).filter(function (move) {
+        return moveTo(move) === square;
+      });
+      if (candidates.length > 1) {
+        pendingPromotions = candidates;
+        promoButtonsEl.innerHTML = "";
+        candidates.forEach(function (move) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.textContent = GLYPHS[String(humanSide * movePromotion(move))];
+          button.addEventListener("click", function () {
+            playMove(move);
+            if (!updateStatus()) { computerMove(); } else { render(); }
+          });
+          promoButtonsEl.appendChild(button);
+        });
+        promoEl.style.display = "flex";
+        return;
+      }
+      if (candidates.length === 1) {
+        playMove(candidates[0]);
+        if (!updateStatus()) { computerMove(); } else { render(); }
+        return;
+      }
+    }
+    if (piece !== EMPTY && pieceColor(piece) === humanSide) {
+      selected = square === selected ? -1 : square;
+    } else {
+      selected = -1;
+    }
+    render();
+  }
+
+  function newGame() {
+    pos = startPosition();
+    selected = -1;
+    history = [];
+    moveTexts = [];
+    lastMove = null;
+    pendingPromotions = null;
+    promoEl.style.display = "none";
+    render();
+    updateStatus();
+    if (humanSide === BLACK) { computerMove(); }
+  }
+
+  document.getElementById("newGame").addEventListener("click", newGame);
+  document.getElementById("flip").addEventListener("click", function () {
+    humanSide = -humanSide;
+    this.textContent = humanSide === WHITE ? "Play as Black" : "Play as White";
+    newGame();
+  });
+  document.getElementById("undo").addEventListener("click", function () {
+    if (thinking || history.length === 0) { return; }
+    var steps = history.length >= 2 ? 2 : 1;
+    var i;
+    for (i = 0; i < steps; i++) {
+      pos = history.pop();
+      moveTexts.pop();
+    }
+    selected = -1;
+    lastMove = null;
+    pendingPromotions = null;
+    promoEl.style.display = "none";
+    render();
+    updateStatus("Took back the last round.");
+  });
+
+  render();
+  updateStatus();
+}
+</script>
+</body>
+</html>
