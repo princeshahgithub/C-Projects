@@ -542,7 +542,7 @@ if (typeof document !== "undefined") {
   var pos = startPosition();
   var humanSide = WHITE;
   var selected = -1;
-  var history = [];
+  var moveHistory = [];
   var moveTexts = [];
   var lastMove = null;
   var thinking = false;
@@ -651,7 +651,7 @@ if (typeof document !== "undefined") {
       moveListEl.innerHTML = html;
       moveListEl.scrollTop = moveListEl.scrollHeight;
     }
-    document.getElementById("undo").disabled = history.length === 0 || thinking;
+    document.getElementById("undo").disabled = moveHistory.length === 0 || thinking;
   }
 
   function setStatus(text) { statusEl.textContent = text; }
@@ -669,7 +669,7 @@ if (typeof document !== "undefined") {
   }
 
   function playMove(move) {
-    history.push(clonePosition(pos));
+    moveHistory.push(clonePosition(pos));
     moveTexts.push(moveToString(move));
     applyMove(pos, move);
     lastMove = move;
@@ -738,7 +738,7 @@ if (typeof document !== "undefined") {
   function newGame() {
     pos = startPosition();
     selected = -1;
-    history = [];
+    moveHistory = [];
     moveTexts = [];
     lastMove = null;
     pendingPromotions = null;
@@ -755,11 +755,11 @@ if (typeof document !== "undefined") {
     newGame();
   });
   document.getElementById("undo").addEventListener("click", function () {
-    if (thinking || history.length === 0) { return; }
-    var steps = history.length >= 2 ? 2 : 1;
+    if (thinking || moveHistory.length === 0) { return; }
+    var steps = moveHistory.length >= 2 ? 2 : 1;
     var i;
     for (i = 0; i < steps; i++) {
-      pos = history.pop();
+      pos = moveHistory.pop();
       moveTexts.pop();
     }
     selected = -1;
