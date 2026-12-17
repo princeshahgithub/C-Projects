@@ -25,6 +25,7 @@ projects in your browser (JavaScript recreations that mirror the C programs).
 | `P6-Hangman-Game.c` | Hangman Game | Intermediate+ | Guess the hidden word letter by letter across 4 categories — [play the demo](https://princeshahgithub.github.io/C-Projects/hangman.html) |
 | `P7-Hash-Table.c` | Hash Table Key-Value Store | Advanced | Insert, search, and delete key-value pairs with chaining — [try the demo](https://princeshahgithub.github.io/C-Projects/hash-table.html) |
 | `P8-Graph-Path-Finder.c` | Graph Path Finder | Advanced+ | Shortest route between cities with Dijkstra's algorithm, plus BFS and DFS — [try the demo](https://princeshahgithub.github.io/C-Projects/graph-path-finder.html) |
+| `P9-Chess-Engine.c` | Chess Engine with Minimax | Expert | Play chess against the computer: full legal move generation (castling, en passant, promotion), minimax with alpha-beta pruning and piece-square evaluation, selectable depth 1–4, undo, and a perft test — [play the demo](https://princeshahgithub.github.io/C-Projects/chess-engine.html) |
 
 ## How to Run
 
@@ -53,6 +54,13 @@ gcc -std=c11 -Wall -Wextra P5-Circular-Queue.c -o circular-queue
 > author names are single words (no spaces), and records are kept in memory
 > only — they are not saved when the program exits.
 
+For the chess engine, enter moves in coordinate notation such as `e2e4`.
+Castling is the king move (`e1g1`), and promotion defaults to a queen unless
+you add `q`, `r`, `b`, or `n` (for example `e7e8n`). It also has a built-in
+perft test, and command-line modes: `./P9-Chess-Engine perft 3`,
+`./P9-Chess-Engine legal`, and `./P9-Chess-Engine bestmove 3`, each optionally
+taking a FEN position.
+
 ## Contributions
 
 Want to improve the projects? Feel free to open an issue or create a pull
@@ -62,4 +70,4 @@ request!
 
 This project is licensed under the [MIT License](LICENSE).
 
- If you like this repository, ⭐ star it to support!
+If you like this repository, star it to support!
