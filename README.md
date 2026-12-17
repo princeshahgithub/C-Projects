@@ -6,9 +6,11 @@
 
 # C Programming Projects
 
-A collection of beginner-friendly C programming projects, covering basic to
-intermediate concepts. Each project is a single self-contained `.c` file with
-no dependencies beyond the C standard library.
+A complete collection of ten C programming projects in increasing difficulty,
+from basic to expert: calculator and ATM basics, data structures, games, a
+hash table, a graph path finder, a chess engine, and finally a neural network
+built from scratch. Each project is a single self-contained `.c` file with no
+dependencies beyond the C standard library.
 
 **[Live demos](https://princeshahgithub.github.io/C-Projects/)** — try the
 projects in your browser (JavaScript recreations that mirror the C programs).
@@ -26,6 +28,7 @@ projects in your browser (JavaScript recreations that mirror the C programs).
 | `P7-Hash-Table.c` | Hash Table Key-Value Store | Advanced | Insert, search, and delete key-value pairs with chaining — [try the demo](https://princeshahgithub.github.io/C-Projects/hash-table.html) |
 | `P8-Graph-Path-Finder.c` | Graph Path Finder | Advanced+ | Shortest route between cities with Dijkstra's algorithm, plus BFS and DFS — [try the demo](https://princeshahgithub.github.io/C-Projects/graph-path-finder.html) |
 | `P9-Chess-Engine.c` | Chess Engine with Minimax | Expert | Play chess against the computer: full legal move generation (castling, en passant, promotion), minimax with alpha-beta pruning and piece-square evaluation, selectable depth 1–4, undo, and a perft test — [play the demo](https://princeshahgithub.github.io/C-Projects/chess-engine.html) |
+| `P10-Neural-Network.c` | Neural Network from Scratch | Expert+ | A multilayer perceptron with backpropagation and gradient descent that learns XOR and recognizes handwritten-style digits on a 5x7 pixel grid, with a gradient check proving the learning math — [try the demo](https://princeshahgithub.github.io/C-Projects/neural-network.html) |
 
 ## How to Run
 
@@ -60,6 +63,20 @@ you add `q`, `r`, `b`, or `n` (for example `e7e8n`). It also has a built-in
 perft test, and command-line modes: `./P9-Chess-Engine perft 3`,
 `./P9-Chess-Engine legal`, and `./P9-Chess-Engine bestmove 3`, each optionally
 taking a FEN position.
+
+The neural network uses the math library, so compile it with `-lm`:
+
+```bash
+gcc -std=c11 -Wall -Wextra P10-Neural-Network.c -o neural-network -lm
+./neural-network
+```
+
+From its menu you can train XOR, train the digit recognizer, classify sample
+or hand-typed 5x7 digit patterns with per-digit confidence, change the hidden
+layer size and learning rate, and run a gradient check. Command-line modes
+`./neural-network xor`, `./neural-network digits`,
+`./neural-network gradcheck`, and `./neural-network test` run the same checks
+without the menu. Training uses fixed seeds, so results reproduce exactly.
 
 ## Contributions
 

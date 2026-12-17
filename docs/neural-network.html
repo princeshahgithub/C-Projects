@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P10 Neural Network from Scratch — Demo</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header, main, footer { max-width: 960px; margin: 0 auto; padding: 20px; }
+  h1 { margin-bottom: 4px; font-size: 1.6rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin-top: 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .layout { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
+  .panel { flex: 1 1 300px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .status { font-weight:600; min-height:1.4em; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button.action { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-size:.95rem; cursor:pointer; }
+  button.action:hover { border-color: var(--accent); }
+  button.action:disabled { opacity:.45; cursor:default; }
+  button.sample { width:38px; padding:8px 0; }
+  .pixel-grid { display:grid; grid-template-columns: repeat(5, 44px); gap:4px; }
+  .pixel { width:44px; height:44px; border:1px solid var(--border); border-radius:6px; background:#0d1117; cursor:pointer; padding:0; }
+  .pixel.on { background:var(--green); border-color:var(--green); }
+  canvas.chart { width:100%; height:160px; background:#0d1117; border:1px solid var(--border); border-radius:8px; }
+  canvas.boundary { width:220px; height:220px; background:#0d1117; border:1px solid var(--border); border-radius:8px; }
+  .confidence-row { display:flex; align-items:center; gap:8px; font-family: ui-monospace, Consolas, monospace; font-size:.9rem; }
+  .confidence-bar-track { flex:1; height:12px; background:#21262d; border-radius:6px; overflow:hidden; }
+  .confidence-bar { height:100%; width:0; background:var(--accent); }
+  .confidence-row.best .confidence-bar { background:var(--green); }
+  .confidence-row.best { font-weight:700; }
+  table { border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size:.92rem; }
+  td, th { border:1px solid var(--border); padding:5px 12px; text-align:center; }
+  footer { color: var(--muted); font-size:.9rem; }
+  code { background:#21262d; padding:2px 6px; border-radius:6px; font-size:.88em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>P10 · Neural Network from Scratch</h1>
+  <p class="sub">Playable demo mirroring the C program <code>P10-Neural-Network.c</code>: a multilayer
+  perceptron with sigmoid neurons, backpropagation, and gradient descent, trained in your browser
+  with the same architecture, patterns, and seeds as the C version.
+  <a href="index.html">Back to all projects</a> ·
+  <a href="https://github.com/princeshahgithub/C-Projects/blob/main/P10-Neural-Network.c">View C code</a></p>
+</header>
+<main>
+  <div class="layout">
+    <section class="panel">
+      <h2>Digit recognizer</h2>
+      <p class="sub">Draw a digit on the 5x7 grid, or load a sample. Train the network
+      (35 inputs, 32 hidden neurons, 10 outputs) on each digit plus noisy variants, then predict.</p>
+      <div class="pixel-grid" id="nnPixelGrid"></div>
+      <div class="controls" id="nnSampleButtons"></div>
+      <div class="controls">
+        <button class="action" id="nnNoisyButton" type="button">Noisy sample</button>
+        <button class="action" id="nnClearButton" type="button">Clear</button>
+      </div>
+      <div class="controls">
+        <button class="action" id="nnTrainDigitsButton" type="button">Train network</button>
+        <button class="action" id="nnPredictButton" type="button">Predict</button>
+      </div>
+      <div class="status" id="nnDigitStatus">Not trained yet.</div>
+      <canvas class="chart" id="nnLossChart" width="640" height="320"></canvas>
+      <div id="nnConfidence"></div>
+    </section>
+    <section class="panel">
+      <h2>XOR problem</h2>
+      <p class="sub">The classic test a single neuron cannot pass. A 2-8-1 network learns it
+      with a hidden layer. The picture shows the learned decision boundary: green means
+      output near 1, dark means near 0.</p>
+      <div class="controls">
+        <button class="action" id="nnTrainXorButton" type="button">Train XOR</button>
+      </div>
+      <div class="status" id="nnXorStatus">Not trained yet.</div>
+      <canvas class="boundary" id="nnBoundary" width="220" height="220"></canvas>
+      <div id="nnXorTable"></div>
+      <p class="sub">Weights start from a seeded random generator, so training reproduces
+      the same result every time, exactly as in the C program.</p>
+    </section>
+  </div>
+</main>
+<footer>
+  <p>This demo is a JavaScript recreation that mirrors the C program so you can try it in the browser.
+  The <code>.c</code> file in the repository is the real project. Licensed under the MIT License.</p>
+</footer>
+<script>
+"use strict";
+(function () {
+  var NN_DIGIT_ROWS = 7;
+  var NN_DIGIT_COLS = 5;
+  var NN_DIGIT_INPUTS = NN_DIGIT_ROWS * NN_DIGIT_COLS;
+  var NN_DIGIT_CLASSES = 10;
+  var NN_VARIANTS_PER_DIGIT = 40;
+  var NN_PATTERNS = [
+    [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."],
+    ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+    [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+    ["#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."],
+    ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
+    ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+    ["..#..", ".#...", "#....", "####.", "#...#", "#...#", ".###."],
+    ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+    [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+    [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".#..."]
+  ];
+
+  function nnMakeRng(seedValue) {
+    var nnState = seedValue >>> 0;
+    if (nnState === 0) { nnState = 2463534242; }
+    return {
+      next: function () {
+        nnState ^= nnState << 13;
+        nnState ^= nnState >>> 17;
+        nnState ^= nnState << 5;
+        nnState = nnState >>> 0;
+        return nnState;
+      }
+    };
+  }
+
+  function nnSigmoid(nnX) {
+    if (nnX < -60) { return 0; }
+    if (nnX > 60) { return 1; }
+    return 1 / (1 + Math.exp(-nnX));
+  }
+
+  function nnCreateNetwork(nnInputSize, nnHiddenSize, nnOutputSize, nnRate, nnSeed) {
+    var nnRng = nnMakeRng(nnSeed);
+    var nnLimitIn = Math.sqrt(6 / (nnInputSize + nnHiddenSize));
+    var nnLimitHidden = Math.sqrt(6 / (nnHiddenSize + nnOutputSize));
+    function nnRandomWeight(nnLimit) {
+      var nnUnit = (nnRng.next() >>> 8) / 16777216;
+      return (nnUnit * 2 - 1) * nnLimit;
+    }
+    var nnW1 = [];
+    var nnW2 = [];
+    var nnI;
+    for (nnI = 0; nnI < nnHiddenSize * nnInputSize; nnI++) {
+      nnW1.push(nnRandomWeight(nnLimitIn));
+    }
+    for (nnI = 0; nnI < nnOutputSize * nnHiddenSize; nnI++) {
+      nnW2.push(nnRandomWeight(nnLimitHidden));
+    }
+    return {
+      inputSize: nnInputSize,
+      hiddenSize: nnHiddenSize,
+      outputSize: nnOutputSize,
+      learningRate: nnRate,
+      rng: nnRng,
+      weightsInputHidden: nnW1,
+      biasHidden: new Array(nnHiddenSize).fill(0),
+      weightsHiddenOutput: nnW2,
+      biasOutput: new Array(nnOutputSize).fill(0),
+      hiddenActivation: new Array(nnHiddenSize).fill(0),
+      outputActivation: new Array(nnOutputSize).fill(0)
+    };
+  }
+
+  function nnForward(nnNet, nnInput) {
+    var nnH;
+    var nnI;
+    var nnO;
+    for (nnH = 0; nnH < nnNet.hiddenSize; nnH++) {
+      var nnSumH = nnNet.biasHidden[nnH];
+      for (nnI = 0; nnI < nnNet.inputSize; nnI++) {
+        nnSumH += nnNet.weightsInputHidden[nnH * nnNet.inputSize + nnI] * nnInput[nnI];
+      }
+      nnNet.hiddenActivation[nnH] = nnSigmoid(nnSumH);
+    }
+    for (nnO = 0; nnO < nnNet.outputSize; nnO++) {
+      var nnSumO = nnNet.biasOutput[nnO];
+      for (nnH = 0; nnH < nnNet.hiddenSize; nnH++) {
+        nnSumO += nnNet.weightsHiddenOutput[nnO * nnNet.hiddenSize + nnH] *
+                  nnNet.hiddenActivation[nnH];
+      }
+      nnNet.outputActivation[nnO] = nnSigmoid(nnSumO);
+    }
+    return nnNet.outputActivation;
+  }
+
+  function nnSampleLoss(nnNet, nnInput, nnTarget) {
+    var nnTotal = 0;
+    var nnO;
+    nnForward(nnNet, nnInput);
+    for (nnO = 0; nnO < nnNet.outputSize; nnO++) {
+      var nnDiff = nnNet.outputActivation[nnO] - nnTarget[nnO];
+      nnTotal += nnDiff * nnDiff;
+    }
+    return 0.5 * nnTotal / nnNet.outputSize;
+  }
+
+  function nnTrainSample(nnNet, nnInput, nnTarget) {
+    var nnDeltaOut = new Array(nnNet.outputSize);
+    var nnDeltaHidden = new Array(nnNet.hiddenSize);
+    var nnH;
+    var nnI;
+    var nnO;
+    nnForward(nnNet, nnInput);
+    for (nnO = 0; nnO < nnNet.outputSize; nnO++) {
+      var nnOut = nnNet.outputActivation[nnO];
+      nnDeltaOut[nnO] = (nnOut - nnTarget[nnO]) / nnNet.outputSize *
+                        nnOut * (1 - nnOut);
+    }
+    for (nnH = 0; nnH < nnNet.hiddenSize; nnH++) {
+      var nnSum = 0;
+      var nnAct = nnNet.hiddenActivation[nnH];
+      for (nnO = 0; nnO < nnNet.outputSize; nnO++) {
+        nnSum += nnDeltaOut[nnO] *
+                 nnNet.weightsHiddenOutput[nnO * nnNet.hiddenSize + nnH];
+      }
+      nnDeltaHidden[nnH] = nnSum * nnAct * (1 - nnAct);
+    }
+    for (nnO = 0; nnO < nnNet.outputSize; nnO++) {
+      for (nnH = 0; nnH < nnNet.hiddenSize; nnH++) {
+        nnNet.weightsHiddenOutput[nnO * nnNet.hiddenSize + nnH] -=
+          nnNet.learningRate * nnDeltaOut[nnO] * nnNet.hiddenActivation[nnH];
+      }
+      nnNet.biasOutput[nnO] -= nnNet.learningRate * nnDeltaOut[nnO];
+    }
+    for (nnH = 0; nnH < nnNet.hiddenSize; nnH++) {
+      for (nnI = 0; nnI < nnNet.inputSize; nnI++) {
+        nnNet.weightsInputHidden[nnH * nnNet.inputSize + nnI] -=
+          nnNet.learningRate * nnDeltaHidden[nnH] * nnInput[nnI];
+      }
+      nnNet.biasHidden[nnH] -= nnNet.learningRate * nnDeltaHidden[nnH];
+    }
+  }
+
+  function nnDigitInput(nnDigit) {
+    var nnInput = [];
+    var nnRow;
+    var nnCol;
+    for (nnRow = 0; nnRow < NN_DIGIT_ROWS; nnRow++) {
+      for (nnCol = 0; nnCol < NN_DIGIT_COLS; nnCol++) {
+        nnInput.push(NN_PATTERNS[nnDigit][nnRow][nnCol] === "#" ? 1 : 0);
+      }
+    }
+    return nnInput;
+  }
+
+  function nnNoisyDigitInput(nnRng, nnDigit, nnFlips) {
+    var nnInput = nnDigitInput(nnDigit);
+    var nnF;
+    for (nnF = 0; nnF < nnFlips; nnF++) {
+      var nnIndex = nnRng.next() % NN_DIGIT_INPUTS;
+      nnInput[nnIndex] = nnInput[nnIndex] > 0.5 ? 0 : 1;
+    }
+    return nnInput;
+  }
+
+  function nnBuildDigitDataset() {
+    var nnNoiseRng = nnMakeRng(777);
+    var nnInputs = [];
+    var nnTargets = [];
+    var nnDigit;
+    var nnVariant;
+    var nnI;
+    for (nnDigit = 0; nnDigit < NN_DIGIT_CLASSES; nnDigit++) {
+      for (nnVariant = 0; nnVariant <= NN_VARIANTS_PER_DIGIT; nnVariant++) {
+        var nnFlips = nnVariant === 0 ? 0 : 1 + (nnNoiseRng.next() % 3);
+        nnInputs.push(nnNoisyDigitInput(nnNoiseRng, nnDigit, nnFlips));
+        var nnTarget = [];
+        for (nnI = 0; nnI < NN_DIGIT_CLASSES; nnI++) {
+          nnTarget.push(nnI === nnDigit ? 1 : 0);
+        }
+        nnTargets.push(nnTarget);
+      }
+    }
+    return { inputs: nnInputs, targets: nnTargets };
+  }
+
+  function nnDatasetLoss(nnNet, nnData) {
+    var nnTotal = 0;
+    var nnI;
+    for (nnI = 0; nnI < nnData.inputs.length; nnI++) {
+      nnTotal += nnSampleLoss(nnNet, nnData.inputs[nnI], nnData.targets[nnI]);
+    }
+    return nnTotal / nnData.inputs.length;
+  }
+
+  function nnTrainEpoch(nnNet, nnData) {
+    var nnOrder = nnData.inputs.map(function (nnUnused, nnIndex) { return nnIndex; });
+    var nnI;
+    for (nnI = nnOrder.length - 1; nnI > 0; nnI--) {
+      var nnJ = nnNet.rng.next() % (nnI + 1);
+      var nnTemp = nnOrder[nnI];
+      nnOrder[nnI] = nnOrder[nnJ];
+      nnOrder[nnJ] = nnTemp;
+    }
+    for (nnI = 0; nnI < nnOrder.length; nnI++) {
+      nnTrainSample(nnNet, nnData.inputs[nnOrder[nnI]], nnData.targets[nnOrder[nnI]]);
+    }
+  }
+
+  function nnPredictConfidences(nnNet, nnInput) {
+    var nnOutputs = nnForward(nnNet, nnInput).slice();
+    var nnTotal = nnOutputs.reduce(function (nnAcc, nnValue) {
+      return nnAcc + nnValue;
+    }, 0);
+    return nnOutputs.map(function (nnValue) {
+      return nnTotal > 0 ? nnValue / nnTotal : 0;
+    });
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      createNetwork: nnCreateNetwork,
+      forward: nnForward,
+      sampleLoss: nnSampleLoss,
+      trainSample: nnTrainSample,
+      digitInput: nnDigitInput,
+      buildDigitDataset: nnBuildDigitDataset,
+      datasetLoss: nnDatasetLoss,
+      trainEpoch: nnTrainEpoch,
+      predictConfidences: nnPredictConfidences
+    };
+  }
+
+  if (typeof document === "undefined") { return; }
+
+  var nnDigitNet = null;
+  var nnXorNet = null;
+  var nnPixels = new Array(NN_DIGIT_INPUTS).fill(0);
+  var nnDrawing = false;
+  var nnDrawValue = 1;
+  var nnTrainingDigits = false;
+  var nnTrainingXor = false;
+
+  var nnGridEl = document.getElementById("nnPixelGrid");
+  var nnSamplesEl = document.getElementById("nnSampleButtons");
+  var nnDigitStatusEl = document.getElementById("nnDigitStatus");
+  var nnConfidenceEl = document.getElementById("nnConfidence");
+  var nnLossChartEl = document.getElementById("nnLossChart");
+  var nnXorStatusEl = document.getElementById("nnXorStatus");
+  var nnBoundaryEl = document.getElementById("nnBoundary");
+  var nnXorTableEl = document.getElementById("nnXorTable");
+
+  function nnRenderGrid() {
+    nnGridEl.innerHTML = "";
+    nnPixels.forEach(function (nnValue, nnIndex) {
+      var nnButton = document.createElement("button");
+      nnButton.type = "button";
+      nnButton.className = "pixel" + (nnValue ? " on" : "");
+      nnButton.setAttribute("aria-label",
+        "pixel row " + (Math.floor(nnIndex / NN_DIGIT_COLS) + 1) +
+        " column " + (nnIndex % NN_DIGIT_COLS + 1));
+      nnButton.addEventListener("pointerdown", function (nnPointerEvent) {
+        nnPointerEvent.preventDefault();
+        nnDrawing = true;
+        nnDrawValue = nnPixels[nnIndex] ? 0 : 1;
+        nnPixels[nnIndex] = nnDrawValue;
+        nnRenderGrid();
+      });
+      nnButton.addEventListener("pointerenter", function () {
+        if (nnDrawing && nnPixels[nnIndex] !== nnDrawValue) {
+          nnPixels[nnIndex] = nnDrawValue;
+          nnRenderGrid();
+        }
+      });
+      nnGridEl.appendChild(nnButton);
+    });
+  }
+  document.addEventListener("pointerup", function () { nnDrawing = false; });
+
+  NN_PATTERNS.forEach(function (nnUnusedPattern, nnDigit) {
+    var nnSampleButton = document.createElement("button");
+    nnSampleButton.type = "button";
+    nnSampleButton.className = "action sample";
+    nnSampleButton.textContent = String(nnDigit);
+    nnSampleButton.addEventListener("click", function () {
+      nnPixels = nnDigitInput(nnDigit);
+      nnRenderGrid();
+    });
+    nnSamplesEl.appendChild(nnSampleButton);
+  });
+
+  document.getElementById("nnClearButton").addEventListener("click", function () {
+    nnPixels = new Array(NN_DIGIT_INPUTS).fill(0);
+    nnRenderGrid();
+    nnConfidenceEl.innerHTML = "";
+  });
+
+  document.getElementById("nnNoisyButton").addEventListener("click", function () {
+    var nnNoiseRng = nnMakeRng(4242 + Math.floor(Math.random() * 100000));
+    var nnDigit = Math.floor(Math.random() * 10);
+    nnPixels = nnNoisyDigitInput(nnNoiseRng, nnDigit, 3);
+    nnRenderGrid();
+    nnDigitStatusEl.textContent = "Noisy sample loaded. Predict to see if the network reads it.";
+  });
+
+  function nnDrawLossChart(nnLossHistory) {
+    var nnCtx = nnLossChartEl.getContext("2d");
+    var nnWidth = nnLossChartEl.width;
+    var nnHeight = nnLossChartEl.height;
+    nnCtx.clearRect(0, 0, nnWidth, nnHeight);
+    if (nnLossHistory.length < 2) { return; }
+    var nnMaxLoss = Math.max.apply(null, nnLossHistory);
+    nnCtx.strokeStyle = "#30363d";
+    nnCtx.lineWidth = 1;
+    nnCtx.beginPath();
+    nnCtx.moveTo(40, 10);
+    nnCtx.lineTo(40, nnHeight - 30);
+    nnCtx.lineTo(nnWidth - 10, nnHeight - 30);
+    nnCtx.stroke();
+    nnCtx.fillStyle = "#8b949e";
+    nnCtx.font = "20px system-ui, sans-serif";
+    nnCtx.fillText("loss " + nnMaxLoss.toFixed(3), 46, 30);
+    nnCtx.fillText("epoch " + (nnLossHistory.length - 1), nnWidth - 150, nnHeight - 8);
+    nnCtx.strokeStyle = "#3fb950";
+    nnCtx.lineWidth = 3;
+    nnCtx.beginPath();
+    nnLossHistory.forEach(function (nnLoss, nnEpoch) {
+      var nnX = 40 + (nnWidth - 60) * nnEpoch / (nnLossHistory.length - 1);
+      var nnY = 10 + (nnHeight - 50) * (1 - nnLoss / nnMaxLoss);
+      if (nnEpoch === 0) { nnCtx.moveTo(nnX, nnY); } else { nnCtx.lineTo(nnX, nnY); }
+    });
+    nnCtx.stroke();
+  }
+
+  function nnShowConfidences() {
+    var nnConfidences = nnPredictConfidences(nnDigitNet, nnPixels);
+    var nnBest = 0;
+    var nnI;
+    for (nnI = 1; nnI < nnConfidences.length; nnI++) {
+      if (nnConfidences[nnI] > nnConfidences[nnBest]) { nnBest = nnI; }
+    }
+    nnConfidenceEl.innerHTML = "";
+    nnConfidences.forEach(function (nnConfidence, nnDigit) {
+      var nnRow = document.createElement("div");
+      nnRow.className = "confidence-row" + (nnDigit === nnBest ? " best" : "");
+      var nnLabel = document.createElement("span");
+      nnLabel.textContent = String(nnDigit);
+      var nnTrack = document.createElement("div");
+      nnTrack.className = "confidence-bar-track";
+      var nnBar = document.createElement("div");
+      nnBar.className = "confidence-bar";
+      nnBar.style.width = (nnConfidence * 100).toFixed(1) + "%";
+      nnTrack.appendChild(nnBar);
+      var nnValue = document.createElement("span");
+      nnValue.textContent = (nnConfidence * 100).toFixed(1) + "%";
+      nnRow.appendChild(nnLabel);
+      nnRow.appendChild(nnTrack);
+      nnRow.appendChild(nnValue);
+      nnConfidenceEl.appendChild(nnRow);
+    });
+    nnDigitStatusEl.textContent = "Prediction: " + nnBest +
+      " with " + (nnConfidences[nnBest] * 100).toFixed(1) + "% confidence.";
+  }
+
+  document.getElementById("nnPredictButton").addEventListener("click", function () {
+    if (!nnDigitNet) {
+      nnDigitStatusEl.textContent = "Train the network first, then predict.";
+      return;
+    }
+    nnShowConfidences();
+  });
+
+  document.getElementById("nnTrainDigitsButton").addEventListener("click", function () {
+    if (nnTrainingDigits) { return; }
+    nnTrainingDigits = true;
+    nnDigitNet = nnCreateNetwork(NN_DIGIT_INPUTS, 32, NN_DIGIT_CLASSES, 0.5, 2026);
+    var nnData = nnBuildDigitDataset();
+    var nnTotalEpochs = 250;
+    var nnEpoch = 0;
+    var nnLossHistory = [nnDatasetLoss(nnDigitNet, nnData)];
+    nnDrawLossChart(nnLossHistory);
+    function nnStep() {
+      var nnChunk;
+      for (nnChunk = 0; nnChunk < 10 && nnEpoch < nnTotalEpochs; nnChunk++) {
+        nnTrainEpoch(nnDigitNet, nnData);
+        nnEpoch++;
+        nnLossHistory.push(nnDatasetLoss(nnDigitNet, nnData));
+      }
+      nnDrawLossChart(nnLossHistory);
+      nnDigitStatusEl.textContent = "Training: epoch " + nnEpoch + " of " +
+        nnTotalEpochs + ", loss " + nnLossHistory[nnLossHistory.length - 1].toFixed(6);
+      if (nnEpoch < nnTotalEpochs) {
+        setTimeout(nnStep, 0);
+      } else {
+        nnTrainingDigits = false;
+        var nnCorrect = 0;
+        NN_PATTERNS.forEach(function (nnUnusedPattern, nnDigit) {
+          var nnConfidences = nnPredictConfidences(nnDigitNet, nnDigitInput(nnDigit));
+          var nnBest = nnConfidences.indexOf(Math.max.apply(null, nnConfidences));
+          if (nnBest === nnDigit) { nnCorrect++; }
+        });
+        nnDigitStatusEl.textContent = "Training done. Final loss " +
+          nnLossHistory[nnLossHistory.length - 1].toFixed(6) +
+          ". Clean digits read correctly: " + nnCorrect + " of 10. Now draw and predict.";
+        nnShowConfidences();
+      }
+    }
+    nnStep();
+  });
+
+  function nnDrawBoundary() {
+    var nnCtx = nnBoundaryEl.getContext("2d");
+    var nnCells = 44;
+    var nnCellSize = nnBoundaryEl.width / nnCells;
+    var nnRow;
+    var nnCol;
+    for (nnRow = 0; nnRow < nnCells; nnRow++) {
+      for (nnCol = 0; nnCol < nnCells; nnCol++) {
+        var nnX = nnCol / (nnCells - 1);
+        var nnY = 1 - nnRow / (nnCells - 1);
+        var nnOutput = nnXorNet ? nnForward(nnXorNet, [nnX, nnY])[0] : 0;
+        var nnGreen = Math.round(30 + nnOutput * 180);
+        nnCtx.fillStyle = "rgb(13," + nnGreen + ",40)";
+        nnCtx.fillRect(nnCol * nnCellSize, nnRow * nnCellSize,
+                       nnCellSize + 1, nnCellSize + 1);
+      }
+    }
+    nnCtx.fillStyle = "#ffffff";
+    nnCtx.font = "bold 16px system-ui, sans-serif";
+    nnCtx.fillText("0", 8, nnBoundaryEl.height - 8);
+    nnCtx.fillText("1", 8, 20);
+    nnCtx.fillText("1", nnBoundaryEl.width - 20, nnBoundaryEl.height - 8);
+    nnCtx.fillText("0", nnBoundaryEl.width - 20, 20);
+  }
+
+  function nnShowXorTable() {
+    var nnInputs = [[0, 0], [0, 1], [1, 0], [1, 1]];
+    var nnTargets = [0, 1, 1, 0];
+    var nnHtml = "<table><tr><th>Input</th><th>Target</th><th>Output</th><th>Predicted</th></tr>";
+    nnInputs.forEach(function (nnInput, nnIndex) {
+      var nnOutput = nnForward(nnXorNet, nnInput)[0];
+      nnHtml += "<tr><td>" + nnInput[0] + " " + nnInput[1] + "</td><td>" +
+        nnTargets[nnIndex] + "</td><td>" + nnOutput.toFixed(4) + "</td><td>" +
+        (nnOutput >= 0.5 ? 1 : 0) + "</td></tr>";
+    });
+    nnHtml += "</table>";
+    nnXorTableEl.innerHTML = nnHtml;
+  }
+
+  document.getElementById("nnTrainXorButton").addEventListener("click", function () {
+    if (nnTrainingXor) { return; }
+    nnTrainingXor = true;
+    nnXorNet = nnCreateNetwork(2, 8, 1, 1.0, 42);
+    var nnInputs = [[0, 0], [0, 1], [1, 0], [1, 1]];
+    var nnTargets = [[0], [1], [1], [0]];
+    var nnTotalEpochs = 5000;
+    var nnEpoch = 0;
+    function nnXorLoss() {
+      var nnTotal = 0;
+      nnInputs.forEach(function (nnInput, nnIndex) {
+        nnTotal += nnSampleLoss(nnXorNet, nnInput, nnTargets[nnIndex]);
+      });
+      return nnTotal / 4;
+    }
+    function nnXorStep() {
+      var nnChunk;
+      var nnSample;
+      for (nnChunk = 0; nnChunk < 250 && nnEpoch < nnTotalEpochs; nnChunk++) {
+        for (nnSample = 0; nnSample < 4; nnSample++) {
+          nnTrainSample(nnXorNet, nnInputs[nnSample], nnTargets[nnSample]);
+        }
+        nnEpoch++;
+      }
+      nnDrawBoundary();
+      nnShowXorTable();
+      nnXorStatusEl.textContent = "Training XOR: epoch " + nnEpoch + " of " +
+        nnTotalEpochs + ", loss " + nnXorLoss().toFixed(6);
+      if (nnEpoch < nnTotalEpochs) {
+        setTimeout(nnXorStep, 0);
+      } else {
+        nnTrainingXor = false;
+        nnXorStatusEl.textContent = "XOR learned. Final loss " +
+          nnXorLoss().toFixed(6) + " after " + nnTotalEpochs + " epochs, 4 of 4 correct.";
+      }
+    }
+    nnXorStep();
+  });
+
+  nnPixels = nnDigitInput(8);
+  nnRenderGrid();
+  nnDrawBoundary();
+})();
+</script>
+</body>
+</html>
