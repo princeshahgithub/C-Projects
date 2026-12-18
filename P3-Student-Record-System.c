@@ -1,4 +1,3 @@
-// #4
 #include <stdio.h>
 
 #define MAX_STUDENTS 100

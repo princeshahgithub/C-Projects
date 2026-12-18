@@ -1,4 +1,3 @@
-// #3
 #include <stdio.h>
 
 static void clear_input_line(void) {
